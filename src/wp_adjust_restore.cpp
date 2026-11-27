@@ -125,18 +125,19 @@ private:
     // display-hub transport (hub_client.hpp): one hub request per transaction, byte address
     // logical << 1 on page_ of the new slave. Null hub_ = direct I2C.
     bool read16Hub(int logical_reg, uint16_t& value) {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        (void)logical_reg;
-        (void)value;
-        errno = EIO;
-        return false;
+        uint8_t data[2] = {0, 0};
+        if (!hub_->fpgaRead(HubClient::Slave::New, page_, (logical_reg << 1) & 0xFF, data, 2)) {
+            return false;
+        }
+        value = static_cast<uint16_t>((data[0] << 8) | data[1]);
+        return true;
     }
     bool write16Hub(int logical_reg, uint16_t value) {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        (void)logical_reg;
-        (void)value;
-        errno = EIO;
-        return false;
+        const uint8_t data[2] = {
+            static_cast<uint8_t>((value >> 8) & 0xFF),
+            static_cast<uint8_t>(value & 0xFF)
+        };
+        return hub_->fpgaWrite(HubClient::Slave::New, page_, (logical_reg << 1) & 0xFF, data, 2);
     }
 
     int fd_;

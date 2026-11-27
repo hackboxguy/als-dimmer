@@ -197,7 +197,7 @@ bool I2CDimmerOutput::writeI2CBrightness(int native_value) {
         buffer_len = 6;
     }
 
-    if (hub_) return writeHub(buffer, buffer_len);
+    if (hub_) return writeHub(buffer, buffer_len, false);
     // Write to I2C device
     ssize_t result = write(fd_, buffer, buffer_len);
     if (result != buffer_len) {
@@ -246,7 +246,7 @@ bool I2CDimmerOutput::writeWhitePointRegister(uint8_t reg, int value) {
         static_cast<uint8_t>(value & 0xFF)
     };
 
-    if (hub_) return writeHub(buffer, static_cast<int>(sizeof(buffer)));
+    if (hub_) return writeHub(buffer, static_cast<int>(sizeof(buffer)), true);
     ssize_t result = write(fd_, buffer, sizeof(buffer));
     if (result != static_cast<ssize_t>(sizeof(buffer))) {
         std::cerr << "[I2CDimmer]  White-point I2C write failed for register 0x"
@@ -259,16 +259,33 @@ bool I2CDimmerOutput::writeWhitePointRegister(uint8_t reg, int value) {
     return true;
 }
 
+// init() in hub mode: nothing to open, and no hub call (review R9: init must not fail because the
+// hub is down; that shows up as failed writes). The same log line as the direct init().
 bool I2CDimmerOutput::initHub() {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    std::cout << "[I2CDimmer]  Initialized on " << device_
+              << " at address 0x" << std::hex << static_cast<int>(address_) << std::dec
+              << " (type: " << getType()
+              << ", range: 0-" << max_native_brightness_ << ")\n";
     return true;
 }
 
-bool I2CDimmerOutput::writeHub(const uint8_t* buffer, int buffer_len) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)buffer;
-    (void)buffer_len;
-    errno = EIO;
+// The final write() of writeI2CBrightness() / writeWhitePointRegister() through the hub: the buffer
+// the direct code built is 00 00 00 <reg> <data...>; the hub frames it the same way (fpga.write,
+// legacy slave). The failure lines are the direct ones (a failed write() returns -1).
+bool I2CDimmerOutput::writeHub(const uint8_t* buffer, int buffer_len, bool white_point) {
+    if (hub_->fpgaWrite(HubClient::Slave::Legacy, 0, buffer[3], buffer + 4, buffer_len - 4)) {
+        return true;
+    }
+    const int e = errno;
+    if (white_point) {
+        std::cerr << "[I2CDimmer]  White-point I2C write failed for register 0x"
+                  << std::hex << static_cast<int>(buffer[3]) << std::dec
+                  << " (wrote " << -1 << " of " << buffer_len
+                  << " bytes): " << strerror(e) << "\n";
+    } else {
+        std::cerr << "[I2CDimmer]  I2C write failed (wrote " << -1 << " of " << buffer_len
+                  << " bytes): " << strerror(e) << "\n";
+    }
     return false;
 }
 

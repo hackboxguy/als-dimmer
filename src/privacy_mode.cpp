@@ -151,29 +151,24 @@ bool PrivacyMode::writeReg(uint8_t value) {
     return ioctl(fd_, I2C_RDWR, &xfer) == 1;
 }
 
+// readNew() / readLegacy() / writeReg() through the hub, one transaction each: fpga.read on the
+// new slave page 0 or on the legacy slave, fpga.write of 0x34 on the slave the FPGA answers on. The
+// legacy write is unreachable (available_ stays false on a 0x1D-only image), as in the direct code;
+// the hub refuses it (not in its register map) should it ever be reached.
 bool PrivacyMode::readNewHub(uint8_t reg, uint8_t* buf, uint16_t len) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)reg;
-    (void)buf;
-    (void)len;
-    errno = EIO;
-    return false;
+    return hub_->fpgaRead(HubClient::Slave::New, 0, reg, buf, len);
 }
 
 bool PrivacyMode::readLegacyHub(uint8_t reg, uint8_t* buf, uint16_t len) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)reg;
-    (void)buf;
-    (void)len;
-    errno = EIO;
-    return false;
+    return hub_->fpgaRead(HubClient::Slave::Legacy, 0, reg, buf, len);
 }
 
 bool PrivacyMode::writeRegHub(uint8_t value) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)value;
-    errno = EIO;
-    return false;
+    if (slave_ == Slave::None) {
+        return false;
+    }
+    return hub_->fpgaWrite(slave_ == Slave::New ? HubClient::Slave::New : HubClient::Slave::Legacy, 0,
+                           REG_PRIVACY, &value, 1);
 }
 
 void PrivacyMode::identify() {

@@ -100,7 +100,7 @@ private:
     // direct I2C.
     HubClient* hub_ = nullptr;
     bool initHub();
-    bool writeHub(const uint8_t* buffer, int buffer_len);
+    bool writeHub(const uint8_t* buffer, int buffer_len, bool white_point);
 
     /**
      * Scale percentage (0-100) to native brightness value

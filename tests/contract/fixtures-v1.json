@@ -1,0 +1,2734 @@
+{
+ "fixture_version": 1,
+ "protocol": 1,
+ "generated_by": "tests/contract/gen-fixtures.py",
+ "rules": "protocol.md \u00a710. request/reply compared as JSON values; \"ignore\" lists dotted paths not compared; match \"subset\" = the reply must contain the given fields; bus [] = no transaction; replay names the sides that replay the case; a HubClient test ignores id and deadline_ms of the request it sent. Addresses and bytes are decimal.",
+ "cases": [
+  {
+   "name": "lux_read_combined",
+   "note": "fpga_opti4001_lux_sensor.cpp readLuxRegister(): one I2C_RDWR, 52 lux",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 1,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      },
+      {
+       "r": 4
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0,
+      0,
+      0,
+      52
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 1,
+    "ok": true,
+    "data": {
+     "data": [
+      0,
+      0,
+      0,
+      52
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0,
+     0,
+     0,
+     52
+    ]
+   }
+  },
+  {
+   "name": "lux_read_split",
+   "note": "fpga_opti4001_sensor.cpp readLux(): write() of the pointer, STOP, read() of 4 bytes",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 2,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4,
+     "split": true
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      }
+     ],
+     "result": "ok"
+    },
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "r": 4
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0,
+      0,
+      1,
+      44
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 2,
+    "ok": true,
+    "data": {
+     "data": [
+      0,
+      0,
+      1,
+      44
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": true
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0,
+     0,
+     1,
+     44
+    ]
+   }
+  },
+  {
+   "name": "lux_read_not_ready",
+   "note": "the FPGA answers 0xFFFFFFFF (not ready): a successful transaction; als-dimmer decides",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 3,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      },
+      {
+       "r": 4
+      }
+     ],
+     "result": "ok",
+     "read": [
+      255,
+      255,
+      255,
+      255
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 3,
+    "ok": true,
+    "data": {
+     "data": [
+      255,
+      255,
+      255,
+      255
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     255,
+     255,
+     255,
+     255
+    ]
+   }
+  },
+  {
+   "name": "backlight_write_bin16_50pct",
+   "note": "i2c_dimmer_output.cpp writeI2CBrightness(), dimmer2048, 50 % = 1024 (rig trace: 00 00 00 35 04 00)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 4,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        53,
+        4,
+        0
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 4,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "backlight_write_bin16_99pct",
+   "note": "dimmer2048, 99 % = 2027 = 0x07EB (rig trace)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 5,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      7,
+      235
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        53,
+        7,
+        235
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 5,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 53,
+     "data": [
+      7,
+      235
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "backlight_write_bcd16",
+   "note": "dimmer800: 57 % = 456 -> BCD 04 56",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 6,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      4,
+      86
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        53,
+        4,
+        86
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 6,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 53,
+     "data": [
+      4,
+      86
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "backlight_write_dimmer200",
+   "note": "dimmer200: register 0x28, one byte",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 7,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 40,
+     "data": [
+      100
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        40,
+        100
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 7,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 40,
+     "data": [
+      100
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "wp_legacy_write",
+   "note": "i2c_dimmer_output.cpp writeWhitePointRegister(0x37, 200)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 8,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 55,
+     "data": [
+      0,
+      200
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        55,
+        0,
+        200
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 8,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 55,
+     "data": [
+      0,
+      200
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "privacy_film_legacy_read",
+   "note": "privacy_mode.cpp readLegacy(0x34, 1)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 9,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 52,
+     "len": 1
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        52
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 9,
+    "ok": true,
+    "data": {
+     "data": [
+      0
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 52,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "ld_probe_release_id_1",
+   "note": "ld_profile.cpp constructor / retryProbe(): readReg(0x00), 1 byte (rig: 0x11)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 10,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 0,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      17
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 10,
+    "ok": true,
+    "data": {
+     "data": [
+      17
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 0,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "ld_write_alpha",
+   "note": "ld_profile.cpp writeReg(0x31, 16) (rig trace: 00 31 10)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 11,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 49,
+     "data": [
+      16
+     ],
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        49,
+        16
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 11,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 49,
+     "data": [
+      16
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "ld_write_led_gain",
+   "note": "ld_profile.cpp writeReg(0x43, 0xB0), one ramp step",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 12,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 67,
+     "data": [
+      176
+     ],
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        67,
+        176
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 12,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 67,
+     "data": [
+      176
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "ld_read_led_gain",
+   "note": "ld_profile.cpp readReg(0x43): read-back / verify",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 13,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 67,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        67
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      180
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 13,
+    "ok": true,
+    "data": {
+     "data": [
+      180
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 67,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     180
+    ]
+   }
+  },
+  {
+   "name": "ld_status_multiplier_hi",
+   "note": "ld_profile.cpp status(): readBlock(0x46, 1)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 14,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 70,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        70
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 14,
+    "ok": true,
+    "data": {
+     "data": [
+      0
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 70,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "privacy_release_id_4",
+   "note": "privacy_mode.cpp identify(): readNew(0x00, 4) (rig: 11 16 00 8B, image 0x8B)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 15,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 0,
+     "len": 4,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0
+       ]
+      },
+      {
+       "r": 4
+      }
+     ],
+     "result": "ok",
+     "read": [
+      17,
+      22,
+      0,
+      139
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 15,
+    "ok": true,
+    "data": {
+     "data": [
+      17,
+      22,
+      0,
+      139
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 0,
+     "len": 4,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     17,
+     22,
+     0,
+     139
+    ]
+   }
+  },
+  {
+   "name": "privacy_chip_id",
+   "note": "privacy_mode.cpp identify(): readNew(0x10, 4) (rig: 00010123)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 16,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 16,
+     "len": 4,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        16
+       ]
+      },
+      {
+       "r": 4
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0,
+      1,
+      1,
+      35
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 16,
+    "ok": true,
+    "data": {
+     "data": [
+      0,
+      1,
+      1,
+      35
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 16,
+     "len": 4,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0,
+     1,
+     1,
+     35
+    ]
+   }
+  },
+  {
+   "name": "privacy_bitstream_type",
+   "note": "privacy_mode.cpp identify(): readNew(0x1A, 1) (0x5A = OTA)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 17,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 26,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        26
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      90
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 17,
+    "ok": true,
+    "data": {
+     "data": [
+      90
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 26,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     90
+    ]
+   }
+  },
+  {
+   "name": "privacy_film_read",
+   "note": "privacy_mode.cpp poll(): readNew(0x34, 1)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 18,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 52,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        52
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 18,
+    "ok": true,
+    "data": {
+     "data": [
+      0
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 52,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "privacy_film_write_on",
+   "note": "privacy_mode.cpp writeReg(1) (rig trace: 00 34 01)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 19,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 52,
+     "data": [
+      1
+     ],
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        52,
+        1
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 19,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 52,
+     "data": [
+      1
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "wp_adjust_id",
+   "note": "wp_adjust_restore.cpp read16(REG_ID 0x70) -> byte 0xE0 (rig: 57 A1)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 20,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 224,
+     "len": 2,
+     "page": 3
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        3,
+        224
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": "ok",
+     "read": [
+      87,
+      161
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 20,
+    "ok": true,
+    "data": {
+     "data": [
+      87,
+      161
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 3,
+     "reg": 224,
+     "len": 2,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     87,
+     161
+    ]
+   }
+  },
+  {
+   "name": "wp_adjust_version",
+   "note": "read16(REG_VERSION 0x71) -> byte 0xE2 (rig: 01 13)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 21,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 226,
+     "len": 2,
+     "page": 3
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        3,
+        226
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": "ok",
+     "read": [
+      1,
+      19
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 21,
+    "ok": true,
+    "data": {
+     "data": [
+      1,
+      19
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 3,
+     "reg": 226,
+     "len": 2,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     1,
+     19
+    ]
+   }
+  },
+  {
+   "name": "wp_adjust_gain_write",
+   "note": "write16(REG_GAIN_SHADOW[0] 0x01, 0x0F80) -> byte 0x02",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 22,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 2,
+     "data": [
+      15,
+      128
+     ],
+     "page": 3
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        3,
+        2,
+        15,
+        128
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 22,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "new",
+     "page": 3,
+     "reg": 2,
+     "data": [
+      15,
+      128
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "wp_adjust_commit",
+   "note": "write16(REG_COMMIT 0x7E, 0xCA1B) -> byte 0xFC",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 23,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 252,
+     "data": [
+      202,
+      27
+     ],
+     "page": 3
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        3,
+        252,
+        202,
+        27
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 23,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "new",
+     "page": 3,
+     "reg": 252,
+     "data": [
+      202,
+      27
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "wp_adjust_status",
+   "note": "read16(REG_STATUS 0x72) -> byte 0xE4 (FRAC_BITS 12, commit consumed)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 24,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 228,
+     "len": 2,
+     "page": 3
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        3,
+        228
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": "ok",
+     "read": [
+      12,
+      2
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 24,
+    "ok": true,
+    "data": {
+     "data": [
+      12,
+      2
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 3,
+     "reg": 228,
+     "len": 2,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     12,
+     2
+    ]
+   }
+  },
+  {
+   "name": "privacy_light_read",
+   "note": "privacy_light.cpp readPair(): level 0, running",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 25,
+    "cmd": "ioc.read",
+    "params": {
+     "reg": 514,
+     "len": 2
+    }
+   },
+   "bus": [
+    {
+     "addr": 102,
+     "msgs": [
+      {
+       "w": [
+        2,
+        2
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": "ok",
+     "read": [
+      0,
+      1
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 25,
+    "ok": true,
+    "data": {
+     "data": [
+      0,
+      1
+     ]
+    }
+   },
+   "client": {
+    "call": "iocRead",
+    "args": {
+     "reg": 514,
+     "len": 2
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "privacy_light_write",
+   "note": "privacy_light.cpp writeLevel(25) (rig trace: 02 02 19)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 26,
+    "cmd": "ioc.write",
+    "params": {
+     "reg": 514,
+     "data": [
+      25
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 102,
+     "msgs": [
+      {
+       "w": [
+        2,
+        2,
+        25
+       ]
+      }
+     ],
+     "result": "ok"
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 26,
+    "ok": true,
+    "data": {}
+   },
+   "client": {
+    "call": "iocWrite",
+    "args": {
+     "reg": 514,
+     "data": [
+      25
+     ]
+    },
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "thermal_read",
+   "note": "thermal_compensation.cpp readTempViaI2c(): 0x014C = 332 -> 33.2 C",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 27,
+    "cmd": "ioc.read",
+    "params": {
+     "reg": 4098,
+     "len": 2
+    }
+   },
+   "bus": [
+    {
+     "addr": 102,
+     "msgs": [
+      {
+       "w": [
+        16,
+        2
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": "ok",
+     "read": [
+      1,
+      76
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 27,
+    "ok": true,
+    "data": {
+     "data": [
+      1,
+      76
+     ]
+    }
+   },
+   "client": {
+    "call": "iocRead",
+    "args": {
+     "reg": 4098,
+     "len": 2
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     1,
+     76
+    ]
+   }
+  },
+  {
+   "name": "backlight_write_nack",
+   "note": "display off / link down: the kernel reports EREMOTEIO (121)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 28,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        53,
+        4,
+        0
+       ]
+      }
+     ],
+     "result": {
+      "errno": 121
+     }
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 28,
+    "ok": false,
+    "error": {
+     "code": "io_error",
+     "errno": 121,
+     "device": "fpga_legacy",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    },
+    "returns": false,
+    "errno": 121
+   }
+  },
+  {
+   "name": "lux_read_eio",
+   "note": "the 0x67 read corruption or a dropped transfer: EIO (5)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 29,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      },
+      {
+       "r": 4
+      }
+     ],
+     "result": {
+      "errno": 5
+     }
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 29,
+    "ok": false,
+    "error": {
+     "code": "io_error",
+     "errno": 5,
+     "device": "fpga_legacy",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": false
+    },
+    "returns": false,
+    "errno": 5
+   }
+  },
+  {
+   "name": "lux_read_split_pointer_fails",
+   "note": "split: the pointer write fails, the read is not attempted; stage \"pointer\": the client logs \"Failed to write command\"",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 30,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4,
+     "split": true
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      }
+     ],
+     "result": {
+      "errno": 121
+     }
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 30,
+    "ok": false,
+    "error": {
+     "code": "io_error",
+     "errno": 121,
+     "device": "fpga_legacy",
+     "message": "",
+     "stage": "pointer"
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": true
+    },
+    "returns": false,
+    "errno": 121
+   }
+  },
+  {
+   "name": "lux_read_split_read_fails",
+   "note": "split: the pointer write succeeds, the read fails; stage \"read\": the client logs \"Failed to read response\"",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 31,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4,
+     "split": true
+    }
+   },
+   "bus": [
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0,
+        0,
+        12
+       ]
+      }
+     ],
+     "result": "ok"
+    },
+    {
+     "addr": 29,
+     "msgs": [
+      {
+       "r": 4
+      }
+     ],
+     "result": {
+      "errno": 5
+     }
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 31,
+    "ok": false,
+    "error": {
+     "code": "io_error",
+     "errno": 5,
+     "device": "fpga_legacy",
+     "message": "",
+     "stage": "read"
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 12,
+     "len": 4,
+     "split": true
+    },
+    "returns": false,
+    "errno": 5
+   }
+  },
+  {
+   "name": "privacy_light_read_nack",
+   "note": "IOC absent",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 32,
+    "cmd": "ioc.read",
+    "params": {
+     "reg": 514,
+     "len": 2
+    }
+   },
+   "bus": [
+    {
+     "addr": 102,
+     "msgs": [
+      {
+       "w": [
+        2,
+        2
+       ]
+      },
+      {
+       "r": 2
+      }
+     ],
+     "result": {
+      "errno": 121
+     }
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 32,
+    "ok": false,
+    "error": {
+     "code": "io_error",
+     "errno": 121,
+     "device": "ioc",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "iocRead",
+    "args": {
+     "reg": 514,
+     "len": 2
+    },
+    "returns": false,
+    "errno": 121
+   }
+  },
+  {
+   "name": "ld_read_after_absent",
+   "note": "the device tier always attempts the transaction, even right after a failure (plan \u00a75.4)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 33,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 0,
+     "len": 1,
+     "page": 0
+    }
+   },
+   "bus": [
+    {
+     "addr": 30,
+     "msgs": [
+      {
+       "w": [
+        0,
+        0
+       ]
+      },
+      {
+       "r": 1
+      }
+     ],
+     "result": "ok",
+     "read": [
+      17
+     ]
+    }
+   ],
+   "reply": {
+    "v": 1,
+    "id": 33,
+    "ok": true,
+    "data": {
+     "data": [
+      17
+     ]
+    }
+   },
+   "client": {
+    "call": "fpgaRead",
+    "args": {
+     "slave": "new",
+     "page": 0,
+     "reg": 0,
+     "len": 1,
+     "split": false
+    },
+    "returns": true,
+    "errno": 0,
+    "data": [
+     17
+    ]
+   }
+  },
+  {
+   "name": "reject_reg_outside_map",
+   "note": "FPGA 0x2B (test pattern) is not in the phase-1 map",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 34,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 43,
+     "data": [
+      1
+     ]
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 34,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "reg",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_wrong_len",
+   "note": "lux is 4 bytes",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 35,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 2
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 35,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "len",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_wrong_direction",
+   "note": "0x46 is read-only",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 36,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "new",
+     "reg": 70,
+     "data": [
+      0
+     ],
+     "page": 0
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 36,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "reg",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_split_not_allowed",
+   "note": "split only for 0x1D 0x0C",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 37,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 52,
+     "len": 1,
+     "page": 0,
+     "split": true
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 37,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "split",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_page_on_legacy",
+   "note": "page is refused for the legacy slave",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 38,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "legacy",
+     "reg": 12,
+     "len": 4,
+     "page": 0
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 38,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "page",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_page_missing",
+   "note": "page is required for the new slave",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 39,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 52,
+     "len": 1
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 39,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "page",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_wp_page_4",
+   "note": "wp_adjust is on page 3 only",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 40,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "new",
+     "reg": 224,
+     "len": 2,
+     "page": 4
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 40,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "page",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_ioc_bootloader",
+   "note": "IOC 0xFF00-0xFFFF is never accessed",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 41,
+    "cmd": "ioc.read",
+    "params": {
+     "reg": 65280,
+     "len": 1
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 41,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "reg",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_data_byte",
+   "note": "data bytes are 0-255",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 42,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      4,
+      256
+     ]
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 42,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "data",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reject_unknown_slave",
+   "note": "slave is new or legacy",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 43,
+    "cmd": "fpga.read",
+    "params": {
+     "slave": "other",
+     "reg": 12,
+     "len": 4
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 43,
+    "ok": false,
+    "error": {
+     "code": "bad_params",
+     "field": "slave",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "hub_ping",
+   "note": "no I2C",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 44,
+    "cmd": "hub.ping"
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 44,
+    "ok": true,
+    "data": {}
+   }
+  },
+  {
+   "name": "unknown_command",
+   "note": "",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 45,
+    "cmd": "foo.bar"
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 45,
+    "ok": false,
+    "error": {
+     "code": "unknown_command",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "reserved_namespace",
+   "note": "ota.* is reserved, not implemented",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 46,
+    "cmd": "ota.get_status"
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 46,
+    "ok": false,
+    "error": {
+     "code": "unknown_command",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "semantic_write_owned",
+   "note": "als-dimmer owns the backlight in phase 1 (plan \u00a73.1)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 47,
+    "cmd": "backlight.set",
+    "params": {
+     "percent": 50
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 47,
+    "ok": false,
+    "error": {
+     "code": "unsupported",
+     "reason": "owned_by_als_dimmer",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "engineering_off",
+   "note": "reg.* is off by default",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 48,
+    "cmd": "reg.read",
+    "params": {
+     "device": "ioc",
+     "reg": 256,
+     "len": 1
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 48,
+    "ok": false,
+    "error": {
+     "code": "unsupported",
+     "reason": "engineering_off",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ]
+  },
+  {
+   "name": "unknown_fields_ignored",
+   "note": "unknown request fields and params are ignored (protocol.md \u00a72.4)",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 49,
+    "cmd": "hub.ping",
+    "params": {
+     "future_param": 1
+    },
+    "future_field": "x"
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 49,
+    "ok": true,
+    "data": {}
+   }
+  },
+  {
+   "name": "capabilities_device_map",
+   "note": "als-dimmer reads the device map after connecting (plan \u00a77.1); default config. match=subset: the reply must contain these fields, others may be present",
+   "replay": [
+    "hub",
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 50,
+    "cmd": "hub.get_capabilities"
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 50,
+    "ok": true,
+    "data": {
+     "protocol": 1,
+     "devices": {
+      "fpga_legacy": {
+       "bus_path": "/dev/i2c-1",
+       "addr": 29
+      },
+      "fpga_new": {
+       "bus_path": "/dev/i2c-1",
+       "addr": 30
+      },
+      "ioc": {
+       "bus_path": "/dev/i2c-1",
+       "addr": 102
+      },
+      "ser_mgr": {
+       "bus_path": "/dev/i2c-1",
+       "addr": 103
+      }
+     }
+    }
+   },
+   "match": "subset",
+   "client": {
+    "call": "connect",
+    "args": {},
+    "returns": true,
+    "errno": 0
+   }
+  },
+  {
+   "name": "reply_timeout",
+   "note": "the deadline passed in the queue: HubClient returns false, errno EIO",
+   "replay": [
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 51,
+    "cmd": "fpga.write",
+    "params": {
+     "slave": "legacy",
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    },
+    "deadline_ms": 1500
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 51,
+    "ok": false,
+    "error": {
+     "code": "timeout",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "fpgaWrite",
+    "args": {
+     "slave": "legacy",
+     "page": null,
+     "reg": 53,
+     "data": [
+      4,
+      0
+     ]
+    },
+    "returns": false,
+    "errno": 5
+   }
+  },
+  {
+   "name": "reply_busy",
+   "note": "queue full: HubClient returns false, errno EIO",
+   "replay": [
+    "client"
+   ],
+   "request": {
+    "v": 1,
+    "id": 52,
+    "cmd": "ioc.read",
+    "params": {
+     "reg": 514,
+     "len": 2
+    }
+   },
+   "bus": [],
+   "reply": {
+    "v": 1,
+    "id": 52,
+    "ok": false,
+    "error": {
+     "code": "busy",
+     "reason": "queue_full",
+     "message": ""
+    }
+   },
+   "ignore": [
+    "error.message"
+   ],
+   "client": {
+    "call": "iocRead",
+    "args": {
+     "reg": 514,
+     "len": 2
+    },
+    "returns": false,
+    "errno": 5
+   }
+  }
+ ]
+}

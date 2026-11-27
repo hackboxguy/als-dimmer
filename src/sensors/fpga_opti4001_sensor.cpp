@@ -4,6 +4,7 @@
 #include <memory>
 #include <cstring>
 #include <cerrno>
+#include <string>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -158,14 +159,67 @@ private:
     // write() + read() pair as one split hub read (two transfers, as today). Null hub_ = the
     // direct code above.
     HubClient* hub_ = nullptr;
+    // init() in hub mode: the direct init() without the open and the I2C_SLAVE; the same test read
+    // (readLux(), through the hub) and the same log lines.
     bool initHub() {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        return false;
+        std::cout << "[FPGA_OPT4001] Initializing on " << device_
+                  << " at address 0x" << std::hex << (int)address_ << std::dec << "\n";
+
+        float test_lux = readLux();
+        if (test_lux < 0.0f) {
+            std::cerr << "[FPGA_OPT4001] Failed initial read test\n";
+            return false;
+        }
+
+        std::cout << "[FPGA_OPT4001] Initialized successfully, initial reading: "
+                  << test_lux << " lux\n";
+
+        healthy_ = true;
+        return true;
     }
+    // readLux() in hub mode: the write() + read() pair as one split hub read (two transfers with a
+    // STOP between them, as today), then the same decoding as the direct readLux(). The hub's
+    // io_error says which transfer failed ("stage"), so the log line is the one the direct code
+    // prints; without a stage (no hub, timeout) it is the read's.
     float readLuxHub() {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        healthy_ = false;
-        return -1.0f;
+        uint8_t buf[4];
+        std::string stage;
+        if (!hub_->fpgaRead(HubClient::Slave::Legacy, 0, 0x0C, buf, 4, true, &stage)) {
+            const int e = errno;
+            if (stage == "pointer") {
+                std::cerr << "[FPGA_OPT4001] Failed to write command: " << strerror(e) << "\n";
+            } else {
+                std::cerr << "[FPGA_OPT4001] Failed to read response: " << strerror(e) << "\n";
+            }
+            healthy_ = false;
+            return -1.0f;
+        }
+
+        // From here the same as the direct readLux().
+        if (buf[0] == 0xFF && buf[1] == 0xFF && buf[2] == 0xFF && buf[3] == 0xFF) {
+            std::cerr << "[FPGA_OPT4001] FPGA reported error (0xFFFFFFFF)\n";
+            healthy_ = false;
+            return -1.0f;
+        }
+
+        uint32_t raw_value = ((uint32_t)buf[1] << 16) | ((uint32_t)buf[2] << 8) | buf[3];
+        float lux = raw_value * scale_factor_;
+
+        static int debug_count = 0;
+        if (debug_count++ < 10) {
+            std::cout << "[FPGA_OPT4001] Raw bytes: 0x" << std::hex
+                      << (int)buf[0] << " 0x" << (int)buf[1]
+                      << " 0x" << (int)buf[2] << " 0x" << (int)buf[3] << std::dec << "\n";
+            std::cout << "[FPGA_OPT4001] Raw value: " << raw_value
+                      << " -> Lux: " << lux << "\n";
+        }
+
+        if (lux > 120000.0f) {
+            std::cerr << "[FPGA_OPT4001] WARNING: lux out of expected range: " << lux << "\n";
+        }
+
+        healthy_ = true;
+        return lux;
     }
 };
 

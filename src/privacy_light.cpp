@@ -99,19 +99,21 @@ bool PrivacyLight::writeLevel(int level) {
     return ioctl(fd_, I2C_RDWR, &xfer) >= 0;
 }
 
+// readPair() / writeLevel() through the hub: ioc.read 0x0202 (2 bytes: level + status) and
+// ioc.write 0x0202 (1 byte), one transaction each.
 bool PrivacyLight::readPairHub(int& level, int& status) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)level;
-    (void)status;
-    errno = EIO;
-    return false;
+    uint8_t buf[2] = {0xFF, 0xFF};
+    if (!hub_->iocRead(REG_PRIVACY_LEVEL, buf, 2)) {
+        return false;
+    }
+    level = buf[0];
+    status = buf[1];
+    return true;
 }
 
 bool PrivacyLight::writeLevelHub(int level) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)level;
-    errno = EIO;
-    return false;
+    const uint8_t v = static_cast<uint8_t>(level);
+    return hub_->iocWrite(REG_PRIVACY_LEVEL, &v, 1);
 }
 
 bool PrivacyLight::apply(int level) {

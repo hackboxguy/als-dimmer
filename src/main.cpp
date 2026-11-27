@@ -134,6 +134,88 @@ bool loadWhitePointCalibration(const std::string& path,
     return true;
 }
 
+// ---- display-hub transport (display-hub plan §7.1, §7.2) --------------------------------------
+//
+// The switch: config display_hub.enabled, overridden by ALS_DIMMER_DISPLAY_HUB=1/0 (set by the
+// systemd drop-in; the config selector's exec keeps the environment), socket by
+// ALS_DIMMER_DISPLAY_HUB_SOCKET. Hub mode is all or nothing for the process: only when the sensor
+// and the output are hub-backed types; then the sensor, the output and every module use the hub
+// and als-dimmer opens no I2C device. Otherwise one WARN, and direct I2C as always.
+bool hubBackedTypes(const als_dimmer::Config& c) {
+    const bool s = c.sensor.type == "fpga_opti4001" || c.sensor.type == "fpga_opti4001_lux";
+    const bool o = c.output.type == "dimmer200" || c.output.type == "dimmer800" || c.output.type == "dimmer2048";
+    return s && o;
+}
+
+int parseAddr(const std::string& s, int fallback) {
+    try {
+        return static_cast<int>(std::stol(s, nullptr, 16));
+    } catch (const std::exception&) {
+        return fallback;
+    }
+}
+
+void setupDisplayHub(als_dimmer::Config& config, std::unique_ptr<als_dimmer::HubClient>& main_client,
+                     std::unique_ptr<als_dimmer::HubClient>& thermal_client) {
+    auto& dh = config.display_hub;
+    if (const char* e = std::getenv("ALS_DIMMER_DISPLAY_HUB")) {
+        if (std::string(e) == "1") dh.enabled = true;
+        else if (std::string(e) == "0") dh.enabled = false;
+        else LOG_WARN("transport", "ALS_DIMMER_DISPLAY_HUB=" << e << " ignored (1 or 0)");
+    }
+    if (const char* e = std::getenv("ALS_DIMMER_DISPLAY_HUB_SOCKET")) {
+        if (*e) dh.socket = e;
+    }
+    if (dh.enabled && !hubBackedTypes(config)) {
+        LOG_WARN("transport", "display_hub enabled, but sensor/output type " << config.sensor.type << "/"
+                 << config.output.type << " is not hub-backed: running direct");
+        dh.enabled = false;
+    }
+    if (!dh.enabled) {
+        LOG_INFO("transport", "direct I2C");
+        return;
+    }
+    LOG_INFO("transport", "display-hub at " << dh.socket << " (timeout " << dh.timeout_ms
+             << " ms): sensor, output and modules over the hub, no I2C device opened");
+    main_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "main"));
+    thermal_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "thermal"));
+
+    // The device-map check (plan §7.1): every address als-dimmer would use, against the hub's map.
+    using D = als_dimmer::HubClient::Device;
+    als_dimmer::HubClient& m = *main_client;
+    m.expect(D::FpgaLegacy, "sensor.address", config.sensor.device, parseAddr(config.sensor.address, -1));
+    m.expect(D::FpgaLegacy, "output.address", config.output.device, parseAddr(config.output.address, -1));
+    if (config.ld_profiles.enabled) {
+        const auto& ld = config.ld_profiles;
+        m.expect(D::FpgaNew, "local_dimming_profiles.i2c_address",
+                 ld.i2c_device.empty() ? config.output.device : ld.i2c_device, ld.i2c_address);
+    }
+    const auto& wp = config.white_point_calibration.wp_adjust;
+    if (wp.enabled) {
+        m.expect(D::FpgaNew, "wp_adjust.i2c_address", wp.i2c_device.empty() ? config.output.device : wp.i2c_device,
+                 wp.i2c_address);
+    }
+    if (config.privacy_light.enabled) {
+        m.expect(D::Ioc, "privacy_light.i2c_address", config.privacy_light.i2c_device, config.privacy_light.i2c_address);
+    }
+    if (config.privacy_mode.enabled) {   // privacy_mode.cpp hard-codes 0x1E and 0x1D
+        m.expect(D::FpgaNew, "privacy_mode (0x1E)", config.privacy_mode.i2c_device, 0x1E);
+        m.expect(D::FpgaLegacy, "privacy_mode (0x1D)", config.privacy_mode.i2c_device, 0x1D);
+    }
+    const auto& ts = config.thermal_compensation.i2c_temp_source;
+    if (!ts.device.empty()) {
+        thermal_client->expect(D::Ioc, "i2c_temp_source.address", ts.device, parseAddr(ts.address, -1));
+    }
+
+    // Start-up wait (plan §7.1, review R6): the white-point restore runs once, right below; a hub
+    // that is a moment late must not cost it for the whole session.
+    if (!m.waitForHub(dh.startup_wait_ms)) {
+        LOG_ERROR("transport", "display-hub did not answer at " << dh.socket << " within "
+                  << dh.startup_wait_ms << " ms; device calls fail until it does (the white-point "
+                  "restore of this start is lost)");
+    }
+}
+
 void restoreWhitePointCalibration(als_dimmer::OutputInterface& output,
                                   const als_dimmer::WhitePointCalibrationConfig& config) {
     if (!config.enabled) {
@@ -913,10 +995,11 @@ int main(int argc, char* argv[]) {
     state_mgr.load();
 
     // display-hub transport (hub_client.hpp): one client for each thread that talks to the
-    // display (review R5), the main loop and the thermal poll thread. Null = direct I2C, the
-    // only mode of this build.
-    als_dimmer::HubClient* hub_main = nullptr;
-    als_dimmer::HubClient* hub_thermal = nullptr;
+    // display (review R5), the main loop and the thermal poll thread. Null = direct I2C.
+    std::unique_ptr<als_dimmer::HubClient> hub_main_client, hub_thermal_client;
+    setupDisplayHub(config, hub_main_client, hub_thermal_client);
+    als_dimmer::HubClient* hub_main = hub_main_client.get();
+    als_dimmer::HubClient* hub_thermal = hub_thermal_client.get();
 
     // Create sensor. If init fails (no hardware, wrong bus, etc.), fall back to
     // a NullSensor and force MANUAL mode so the daemon stays usable as a

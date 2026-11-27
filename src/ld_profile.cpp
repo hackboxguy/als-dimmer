@@ -140,21 +140,15 @@ bool LdProfileController::readBlock(int reg, uint8_t* data, int len) {
     return ioctl(fd_, I2C_RDWR, &xfer) >= 0;
 }
 
+// writeReg() / readBlock() through the hub: fpga.write / fpga.read on the new slave, page 0, one
+// transaction each (the same as the direct write() and I2C_RDWR).
 bool LdProfileController::writeRegHub(int reg, int value) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)reg;
-    (void)value;
-    errno = EIO;
-    return false;
+    const uint8_t v = static_cast<uint8_t>(value);
+    return hub_->fpgaWrite(HubClient::Slave::New, PAGE, reg, &v, 1);
 }
 
 bool LdProfileController::readBlockHub(int reg, uint8_t* data, int len) {
-    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-    (void)reg;
-    (void)data;
-    (void)len;
-    errno = EIO;
-    return false;
+    return hub_->fpgaRead(HubClient::Slave::New, PAGE, reg, data, len);
 }
 
 std::string LdProfileController::activeProfile() const {

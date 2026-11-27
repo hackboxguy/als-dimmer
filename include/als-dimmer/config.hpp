@@ -280,6 +280,19 @@ struct PrivacyModeConfig {
     };
 };
 
+// The display-hub transport (hub_client.hpp; display-hub plan §7.2). Off by default. The
+// environment variables ALS_DIMMER_DISPLAY_HUB (1/0) and ALS_DIMMER_DISPLAY_HUB_SOCKET override
+// `enabled` and `socket` (main.cpp): that is how the systemd drop-in switches it, since the config
+// selector execs als-dimmer with a fixed config file. Hub mode is used only when the sensor type is
+// fpga_opti4001 or fpga_opti4001_lux and the output type is dimmer200/800/2048; otherwise
+// als-dimmer runs direct I2C with one WARN. All or nothing: never a mix.
+struct DisplayHubConfig {
+    bool enabled = false;
+    std::string socket = "/run/display-hub/display-hub.sock";
+    int timeout_ms = 1500;         // per request, also sent as deadline_ms (above the adapter's 1 s)
+    int startup_wait_ms = 5000;    // at start, before the first device access
+};
+
 struct Config {
     SensorConfig sensor;
     OutputConfig output;
@@ -294,6 +307,7 @@ struct Config {
     ThermalLimitConfig thermal_limit;
     PrivacyLightConfig privacy_light;
     PrivacyModeConfig privacy_mode;
+    DisplayHubConfig display_hub;
 
     // Load configuration from JSON file
     static Config loadFromFile(const std::string& filename);

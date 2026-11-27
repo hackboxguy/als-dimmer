@@ -209,15 +209,43 @@ private:
     // display-hub transport (hub_client.hpp): init() without opening the bus, and the lux
     // register read as one hub request. Null hub_ = the direct code above.
     HubClient* hub_ = nullptr;
+    // init() in hub mode: the same as the direct init() without the open and the I2C_SLAVE (no
+    // device node); the same test read and the same log lines.
     bool initHub() {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        return false;
+        std::cout << "[FPGA_OPT4001_LUX] Initializing on " << device_
+                  << " at address 0x" << std::hex << (int)address_ << std::dec << "\n";
+
+        uint32_t initial_lux = 0;
+        if (!readLuxRegister(initial_lux)) {
+            std::cerr << "[FPGA_OPT4001_LUX] Failed initial I2C read test\n";
+            return false;
+        }
+
+        if (initial_lux == INVALID_LUX) {
+            std::cerr << "[FPGA_OPT4001_LUX] FPGA returned not-ready sentinel "
+                      << "(0xFFFFFFFF); starting and waiting for a valid sample\n";
+            healthy_ = false;
+            return true;
+        }
+
+        healthy_ = true;
+        std::cout << "[FPGA_OPT4001_LUX] Initialized successfully, initial reading: "
+                  << initial_lux << " lux\n";
+        return true;
     }
+    // One combined read through the hub (fpga.read, legacy slave, 0x0C, 4 bytes): the same
+    // transaction as the I2C_RDWR of readLuxRegister().
     bool readLuxRegisterHub(uint32_t& value) {
-        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
-        (void)value;
-        errno = EIO;
-        return false;
+        uint8_t buf[4] = {0, 0, 0, 0};
+        if (!hub_->fpgaRead(HubClient::Slave::Legacy, 0, 0x0C, buf, 4)) {
+            std::cerr << "[FPGA_OPT4001_LUX] Failed to read lux: " << strerror(errno) << "\n";
+            return false;
+        }
+        value = (static_cast<uint32_t>(buf[0]) << 24) |
+                (static_cast<uint32_t>(buf[1]) << 16) |
+                (static_cast<uint32_t>(buf[2]) << 8) |
+                static_cast<uint32_t>(buf[3]);
+        return true;
     }
 };
 
