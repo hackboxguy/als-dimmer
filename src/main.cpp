@@ -176,9 +176,10 @@ void setupDisplayHub(als_dimmer::Config& config, std::unique_ptr<als_dimmer::Hub
         return;
     }
     LOG_INFO("transport", "display-hub at " << dh.socket << " (timeout " << dh.timeout_ms
+             << " ms + grace " << dh.reply_grace_ms
              << " ms): sensor, output and modules over the hub, no I2C device opened");
-    main_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "main"));
-    thermal_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "thermal"));
+    main_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "main", dh.reply_grace_ms));
+    thermal_client.reset(new als_dimmer::HubClient(dh.socket, dh.timeout_ms, "thermal", dh.reply_grace_ms));
 
     // The device-map check (plan §7.1): every address als-dimmer would use, against the hub's map.
     using D = als_dimmer::HubClient::Device;

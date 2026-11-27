@@ -31,8 +31,9 @@ public:
     enum class Slave { Legacy, New };            // FPGA 0x1D (legacy) / 0x1E (new {page, reg})
     enum class Device { FpgaLegacy, FpgaNew, Ioc };
 
-    // name: for log lines ("main", "thermal").
-    HubClient(std::string socket_path, int timeout_ms, std::string name);
+    // name: for log lines ("main", "thermal"). timeout_ms is sent as each request's deadline_ms;
+    // the reply is awaited for timeout_ms + reply_grace_ms (see exchange() in hub_client.cpp).
+    HubClient(std::string socket_path, int timeout_ms, std::string name, int reply_grace_ms = 1000);
     ~HubClient();
     HubClient(const HubClient&) = delete;
     HubClient& operator=(const HubClient&) = delete;
@@ -82,6 +83,7 @@ private:
 
     std::string path_;
     int timeout_ms_;
+    int grace_ms_;
     std::string name_;
     int fd_ = -1;
     std::string rbuf_;

@@ -35,8 +35,8 @@ std::string hex2(int v) {
 
 }  // namespace
 
-HubClient::HubClient(std::string socket_path, int timeout_ms, std::string name)
-    : path_(std::move(socket_path)), timeout_ms_(timeout_ms), name_(std::move(name)) {}
+HubClient::HubClient(std::string socket_path, int timeout_ms, std::string name, int reply_grace_ms)
+    : path_(std::move(socket_path)), timeout_ms_(timeout_ms), grace_ms_(reply_grace_ms), name_(std::move(name)) {}
 
 HubClient::~HubClient() {
     if (fd_ >= 0) close(fd_);
@@ -145,9 +145,17 @@ void HubClient::lose(const std::string& why) {
     }
 }
 
-// Send one request line and wait up to timeout_ms for the reply with this id. Events and replies
-// with another id (late replies to calls that timed out) are discarded. A timeout keeps the
-// connection (the late reply is discarded when it comes); EOF or a write error drops it.
+// Send one request line and wait for the reply with this id. Events and replies with another id
+// (late replies to calls that timed out) are discarded. A timeout keeps the connection (the late
+// reply is discarded when it comes); EOF or a write error drops it.
+//
+// The wait is timeout_ms + reply_grace_ms, while the request carries deadline_ms = timeout_ms
+// (display-hub plan §7.1, decision of stage 6): the hub runs a request only if it can start it
+// before its deadline, and a started transaction always runs to completion, so its real result
+// arrives at most one adapter timeout after the deadline (reply_grace_ms, default 1000 ms, the
+// adapter's own timeout). Waiting that long means the client reports the errno the direct code
+// would have seen, and never reports a write the hub completed as failed. A request the hub could
+// not start in time is answered `timeout` (EIO here) by the hub itself.
 bool HubClient::exchange(const std::string& line, int64_t id, std::string& reply_line) {
     size_t off = 0;
     while (off < line.size()) {
@@ -159,7 +167,7 @@ bool HubClient::exchange(const std::string& line, int64_t id, std::string& reply
         }
         off += static_cast<size_t>(w);
     }
-    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms_);
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms_ + grace_ms_);
     for (;;) {
         size_t nl;
         while ((nl = rbuf_.find('\n')) != std::string::npos) {
@@ -184,8 +192,9 @@ bool HubClient::exchange(const std::string& line, int64_t id, std::string& reply
         if (left <= 0) {                                             // timeout: keep the connection
             if (!timeout_logged_) {
                 timeout_logged_ = true;
-                LOG_WARN("display_hub", "[" << name_ << "] no reply within " << timeout_ms_
-                         << " ms; the call fails (EIO), a late reply is discarded");
+                LOG_WARN("display_hub", "[" << name_ << "] no reply within " << (timeout_ms_ + grace_ms_)
+                         << " ms (deadline " << timeout_ms_ << " ms + grace " << grace_ms_
+                         << " ms); the call fails (EIO), a late reply is discarded");
             }
             return false;
         }

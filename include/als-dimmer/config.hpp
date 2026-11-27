@@ -289,7 +289,9 @@ struct PrivacyModeConfig {
 struct DisplayHubConfig {
     bool enabled = false;
     std::string socket = "/run/display-hub/display-hub.sock";
-    int timeout_ms = 1500;         // per request, also sent as deadline_ms (above the adapter's 1 s)
+    int timeout_ms = 1500;         // sent as each request's deadline_ms (above the adapter's 1 s)
+    int reply_grace_ms = 1000;     // the reply is awaited timeout_ms + this: a request the hub started
+                                   // before its deadline completes within one adapter timeout after it
     int startup_wait_ms = 5000;    // at start, before the first device access
 };
 

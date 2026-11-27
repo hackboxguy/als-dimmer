@@ -112,19 +112,19 @@ TEST(client_timeout_then_late_reply_discarded) {
         return a;
     });
     hub.start();
-    HubClient c(hub.path(), 200, "test");
+    HubClient c(hub.path(), 200, "test", 100);
     uint8_t b[2] = {0, 0};
     Capture cap;
     const auto t0 = steady_clock::now();
     CHECK(!c.iocRead(0x1002, b, 2));
     const auto ms = duration_cast<milliseconds>(steady_clock::now() - t0).count();
     CHECK_EQ(errno, EIO);
-    CHECK(ms >= 190 && ms < 600);
+    CHECK(ms >= 290 && ms < 700);   // timeout 200 + grace 100
     CHECK(c.iocRead(0x1002, b, 2));
     CHECK_EQ(int(b[0]), 2);    // not the late reply's 1
     CHECK(c.connected());      // a timeout keeps the connection
     cap.release();
-    CHECK(cap.raw().find("no reply within 200 ms") != std::string::npos);
+    CHECK(cap.raw().find("no reply within 300 ms (deadline 200 ms + grace 100 ms)") != std::string::npos);
     CHECK(cap.raw().find("the hub answers again") != std::string::npos);
 }
 
@@ -266,4 +266,59 @@ TEST(client_one_per_thread) {
     tb.join();
     CHECK_EQ(bad, 0);
     CHECK_EQ(hub.connections(), 2);
+}
+
+// The decision of stage 6 (plan §7.1): deadline_ms = timeout_ms, but the reply is awaited
+// timeout_ms + reply_grace_ms. A request the hub started before its deadline delivers its real
+// result even when that comes after the deadline: the client reports the direct errno, and a
+// completed write as done.
+TEST(client_reply_after_deadline_within_grace) {
+    fake::Hub hub(sock(), [](const json& r) {
+        Action a;
+        if (isCaps(r)) return a;
+        a.delay_ms = 300 + 500;   // timeout_ms + 500
+        if (r["cmd"] == "ioc.read")
+            a.reply = err(r, {{"code", "io_error"}, {"errno", 121}, {"device", "ioc"}, {"message", "x"}});
+        else
+            a.reply = ok(r, json::object());
+        return a;
+    });
+    hub.start();
+    HubClient c(hub.path(), 300, "test", 1000);
+    REQUIRE(c.waitForHub(1000));
+    Capture cap;
+    uint8_t b[2];
+    auto t0 = steady_clock::now();
+    CHECK(!c.iocRead(0x0202, b, 2));
+    CHECK_EQ(errno, 121);                                   // the real errno, not EIO
+    auto ms = duration_cast<milliseconds>(steady_clock::now() - t0).count();
+    CHECK(ms >= 780 && ms < 1250);
+    const uint8_t v = 3;
+    t0 = steady_clock::now();
+    CHECK(c.iocWrite(0x0202, &v, 1));                       // a completed write is reported done
+    ms = duration_cast<milliseconds>(steady_clock::now() - t0).count();
+    CHECK(ms >= 780 && ms < 1250);
+    CHECK_EQ(hub.requests()[1]["deadline_ms"], 300);        // the deadline sent is timeout_ms
+    cap.release();
+    CHECK(cap.raw().find("no reply within") == std::string::npos);
+}
+
+TEST(client_no_reply_eio_after_timeout_plus_grace) {
+    fake::Hub hub(sock(), [](const json& r) {
+        Action a;   // capabilities answered by default; nothing else ever
+        (void)r;
+        return a;
+    });
+    hub.start();
+    HubClient c(hub.path(), 200, "test", 300);
+    REQUIRE(c.waitForHub(1000));
+    Capture cap;
+    uint8_t b[2];
+    const auto t0 = steady_clock::now();
+    CHECK(!c.iocRead(0x0202, b, 2));
+    const auto ms = duration_cast<milliseconds>(steady_clock::now() - t0).count();
+    CHECK_EQ(errno, EIO);
+    CHECK(ms >= 490 && ms < 900);                           // 200 + 300
+    cap.release();
+    CHECK(cap.raw().find("no reply within 500 ms (deadline 200 ms + grace 300 ms)") != std::string::npos);
 }
