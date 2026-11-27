@@ -53,6 +53,10 @@ public:
     // Call every main-loop iteration; does I2C only when a check is due.
     void poll();
 
+    // True once after the FPGA answered again following a poll in which it did not (display power
+    // cycle, link loss). The caller rewrites the backlight, which the FPGA lost with its restart.
+    bool takeBackOnline() { const bool r = back_online_; back_online_ = false; return r; }
+
     // Set by a client: write now and read back. false = not available or
     // the write did not take (the next poll retries).
     bool apply(bool on);
@@ -88,6 +92,8 @@ private:
     Slave slave_ = Slave::None;
     bool available_ = false;
     bool reachable_ = false;
+    bool was_lost_ = false;        // found before, then a poll got no answer
+    bool back_online_ = false;     // answered again after was_lost_ (takeBackOnline())
     int fpga_on_ = -1;             // bit 0 of the last read, -1 = none yet
     std::array<uint8_t, 9> ident_{};   // version[4] chip_id[4] type[1] of the image last identified
     bool identified_ = false;

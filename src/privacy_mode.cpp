@@ -275,6 +275,7 @@ void PrivacyMode::poll() {
         } else {
             // Found before (FPGA restarting, display link down): keep what we know,
             // check again soon. The restarted image is identified afresh.
+            was_lost_ = true;
             next_check_ = now + std::chrono::seconds(std::max(1, cfg_.poll_interval_sec));
         }
         return;
@@ -285,6 +286,10 @@ void PrivacyMode::poll() {
                  << "; privacy register 0x34 = " << hexByte(raw));
         slave_ = found;
         identified_ = false;
+    }
+    if (was_lost_) {
+        was_lost_ = false;
+        back_online_ = true;
     }
     reachable_ = true;
     fpga_on_ = raw & 0x01;

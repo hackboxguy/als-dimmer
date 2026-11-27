@@ -245,6 +245,7 @@ void LdProfileController::verify() {
                  << "' back from there");
         current_[k] = rb;
         settled_logged_ = false;
+        device_reset_seen_ = true;
     }
 }
 

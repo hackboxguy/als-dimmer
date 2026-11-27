@@ -106,7 +106,7 @@ bool I2CDimmerOutput::setBrightness(int brightness) {
     brightness = std::max(0, std::min(100, brightness));
 
     // Skip redundant I2C writes if value hasn't changed
-    if (brightness == current_brightness_) {
+    if (brightness == current_brightness_ && !force_write_) {
         return true;
     }
 
@@ -116,6 +116,7 @@ bool I2CDimmerOutput::setBrightness(int brightness) {
     // Write to I2C dimmer
     if (writeI2CBrightness(native_value)) {
         current_brightness_ = brightness;
+        force_write_ = false;
         return true;
     }
 

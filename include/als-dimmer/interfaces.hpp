@@ -64,6 +64,14 @@ public:
     virtual int getCurrentBrightness() = 0;
 
     /**
+     * Make the next setBrightness() write to the device even when the value equals the cached
+     * one. Called when the display came back (FPGA restarted after a display power cycle or a
+     * link loss): the device is at its power-up level while the cache still holds the old value.
+     * Outputs without a skip-if-unchanged cache need nothing.
+     */
+    virtual void forceNextWrite() {}
+
+    /**
      * Get output type name for logging
      * @return output type string
      */

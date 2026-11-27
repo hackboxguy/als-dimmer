@@ -52,6 +52,10 @@ public:
     // Re-probe the slave; on success the controller enables itself (logs as at startup).
     bool retryProbe();
 
+    // True once after verify() found a managed register changed under it, which is what an FPGA
+    // restart looks like (display power cycle, link loss). The caller rewrites the backlight.
+    bool takeDeviceReset() { const bool r = device_reset_seen_; device_reset_seen_ = false; return r; }
+
     // Call once per control-loop iteration with the zone the ALS loop detected
     // ("" when the sensor is unavailable: the current zone is kept).
     void update(const std::string& zone_name);
@@ -87,6 +91,7 @@ private:
     void verify();
 
     LdProfileConfig cfg_;
+    bool device_reset_seen_ = false;             // verify() found a register changed under us
     std::string device_;
     int fd_ = -1;
     bool disabled_ = false;

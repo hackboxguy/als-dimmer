@@ -30,6 +30,10 @@ public:
     // Get zone name for logging/debugging
     std::string getCurrentZoneName(float lux) const;
 
+    // The zone selected last, without selecting again ("unknown" before the first selection).
+    // For status queries: selectZone() moves current_zone_, so it must only run on a valid lux.
+    std::string lastZoneName() const;
+
 private:
     // Curve calculation functions
     int calculateLinear(float lux, const Zone& zone) const;

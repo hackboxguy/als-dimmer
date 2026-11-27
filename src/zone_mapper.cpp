@@ -71,6 +71,10 @@ std::string ZoneMapper::getCurrentZoneName(float lux) const {
     return zone ? zone->name : "unknown";
 }
 
+std::string ZoneMapper::lastZoneName() const {
+    return current_zone_ ? current_zone_->name : "unknown";
+}
+
 int ZoneMapper::calculateLinear(float lux, const Zone& zone) const {
     float lux_min = zone.lux_range[0];
     float lux_max = zone.lux_range[1];

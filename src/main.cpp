@@ -478,7 +478,11 @@ std::string processCommand(const std::string& command,
                 case CommandType::GET_STATUS: {
                     std::string zone_name;
                     if (zone_mapper) {
-                        zone_name = zone_mapper->getCurrentZoneName(current_lux);
+                        // No lux (display off, sensor demoted, minimal_i2c in MANUAL): report the
+                        // zone the loop selected last. Selecting with lux = -1 would move the
+                        // mapper to its last zone on every status query.
+                        zone_name = current_lux >= 0 ? zone_mapper->getCurrentZoneName(current_lux)
+                                                     : zone_mapper->lastZoneName();
                     } else {
                         zone_name = "simple";
                     }
@@ -1230,6 +1234,7 @@ int main(int argc, char* argv[]) {
     auto next_retry = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     int retry_count = 0;
     float current_lux = 0.0f;
+    bool lux_read_failing = false;   // the last lux read failed (display off or unreachable)
     bool should_exit = false;
 
     // CSV logging state tracking
@@ -1284,6 +1289,16 @@ int main(int argc, char* argv[]) {
         privacy.poll();
         privacy_mode.poll();
         emitPrivacy();
+
+        // The display came back (power cycle, link loss): the FPGA restarted at its power-up
+        // backlight while the output's skip-if-unchanged cache still holds our level, so in a
+        // steady MANUAL or AUTO level nothing would write it again. Three signs, whichever the
+        // configuration has: the privacy register answers again, the lux read works again
+        // (below), a local-dimming register is found changed (below).
+        if (privacy_mode.takeBackOnline()) {
+            LOG_INFO("main", "Display is back (FPGA answers again); rewriting the backlight");
+            output->forceNextWrite();
+        }
 
         // Process TCP commands
         drainCommands();
@@ -1340,6 +1355,13 @@ int main(int argc, char* argv[]) {
             (!config.control.minimal_i2c ||
              state_mgr.getMode() == als_dimmer::OperatingMode::AUTO)) {
             current_lux = sensor->readLux();
+            if (current_lux < 0) {
+                lux_read_failing = true;
+            } else if (lux_read_failing) {
+                lux_read_failing = false;
+                LOG_INFO("main", "Lux reads work again; rewriting the backlight");
+                output->forceNextWrite();
+            }
 
             // Sensor watchdog: if the sensor stays unhealthy long enough,
             // demote to NullSensor + MANUAL so the user keeps control.
@@ -1383,6 +1405,10 @@ int main(int argc, char* argv[]) {
             ld_profile->setBoostSuppressed(thermal_limiter.boostSuppressed());
             ld_profile->update((current_lux >= 0 && zone_mapper)
                                    ? zone_mapper->getCurrentZoneName(current_lux) : std::string());
+            if (ld_profile->takeDeviceReset()) {
+                LOG_INFO("main", "Local-dimming registers were reset (FPGA restarted); rewriting the backlight");
+                output->forceNextWrite();
+            }
         }
 
         // Control logic based on operating mode

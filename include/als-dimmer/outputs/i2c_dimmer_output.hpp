@@ -61,6 +61,7 @@ public:
     bool init() override;
     bool setBrightness(int brightness) override;
     int getCurrentBrightness() override;
+    void forceNextWrite() override { force_write_ = true; }
     std::string getType() const override;
     bool setWhitePoint(int wpx, int wpy, int wpz) override;
 
@@ -74,6 +75,7 @@ private:
     DimmerType type_;
     int fd_;
     int current_brightness_;  // Cached brightness (0-100)
+    bool force_write_ = false;  // write the next value even if it equals the cached one
     int max_native_brightness_;  // 200, 800, 2048, or an value_range[1] override
     uint8_t command_byte_;  // 0x28 or 0x35
 
