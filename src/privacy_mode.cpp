@@ -7,6 +7,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdio>
 
 namespace als_dimmer {
@@ -44,12 +45,13 @@ std::string hexByte(int v) {
 }
 }  // namespace
 
-PrivacyMode::PrivacyMode(const PrivacyModeConfig& cfg)
-    : cfg_(cfg), next_check_(std::chrono::steady_clock::now()) {}
+PrivacyMode::PrivacyMode(const PrivacyModeConfig& cfg, HubClient* hub)
+    : cfg_(cfg), hub_(hub), next_check_(std::chrono::steady_clock::now()) {}
 
 PrivacyMode::~PrivacyMode() { closeFd(); }
 
 bool PrivacyMode::ensureOpen() {
+    if (hub_) return true;   // hub mode: no device node to open
     if (fd_ >= 0) {
         return true;
     }
@@ -58,6 +60,7 @@ bool PrivacyMode::ensureOpen() {
 }
 
 void PrivacyMode::closeFd() {
+    if (hub_) return;
     if (fd_ >= 0) {
         close(fd_);
         fd_ = -1;
@@ -67,6 +70,7 @@ void PrivacyMode::closeFd() {
 // [page 0, reg] + read in one repeated-start transfer, so no other client can
 // move the 0x1E page pointer in between.
 bool PrivacyMode::readNew(uint8_t reg, uint8_t* buf, uint16_t len) {
+    if (hub_) return readNewHub(reg, buf, len);
     if (!ensureOpen()) {
         return false;
     }
@@ -87,6 +91,7 @@ bool PrivacyMode::readNew(uint8_t reg, uint8_t* buf, uint16_t len) {
 }
 
 bool PrivacyMode::readLegacy(uint8_t reg, uint8_t* buf, uint16_t len) {
+    if (hub_) return readLegacyHub(reg, buf, len);
     if (!ensureOpen()) {
         return false;
     }
@@ -117,6 +122,7 @@ bool PrivacyMode::readPrivacy(uint8_t& raw) {
 }
 
 bool PrivacyMode::writeReg(uint8_t value) {
+    if (hub_) return writeRegHub(value);
     if (!ensureOpen() || slave_ == Slave::None) {
         return false;
     }
@@ -143,6 +149,31 @@ bool PrivacyMode::writeReg(uint8_t value) {
     xfer.msgs = &msg;
     xfer.nmsgs = 1;
     return ioctl(fd_, I2C_RDWR, &xfer) == 1;
+}
+
+bool PrivacyMode::readNewHub(uint8_t reg, uint8_t* buf, uint16_t len) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)reg;
+    (void)buf;
+    (void)len;
+    errno = EIO;
+    return false;
+}
+
+bool PrivacyMode::readLegacyHub(uint8_t reg, uint8_t* buf, uint16_t len) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)reg;
+    (void)buf;
+    (void)len;
+    errno = EIO;
+    return false;
+}
+
+bool PrivacyMode::writeRegHub(uint8_t value) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)value;
+    errno = EIO;
+    return false;
 }
 
 void PrivacyMode::identify() {

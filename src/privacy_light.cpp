@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 
 namespace als_dimmer {
 
@@ -23,8 +24,8 @@ constexpr int FAST_PROBE_SEC = 5;
 constexpr int SLOW_PROBE_SEC = 60;
 }  // namespace
 
-PrivacyLight::PrivacyLight(const PrivacyLightConfig& cfg)
-    : cfg_(cfg), next_check_(std::chrono::steady_clock::now()) {}
+PrivacyLight::PrivacyLight(const PrivacyLightConfig& cfg, HubClient* hub)
+    : cfg_(cfg), hub_(hub), next_check_(std::chrono::steady_clock::now()) {}
 
 PrivacyLight::~PrivacyLight() { closeFd(); }
 
@@ -33,6 +34,7 @@ void PrivacyLight::setDesired(int level) {
 }
 
 bool PrivacyLight::ensureOpen() {
+    if (hub_) return true;   // hub mode: no device node to open
     if (fd_ >= 0) {
         return true;
     }
@@ -41,6 +43,7 @@ bool PrivacyLight::ensureOpen() {
 }
 
 void PrivacyLight::closeFd() {
+    if (hub_) return;
     if (fd_ >= 0) {
         close(fd_);
         fd_ = -1;
@@ -50,6 +53,7 @@ void PrivacyLight::closeFd() {
 // One combined write-pointer + read transfer (I2C_RDWR on an unbound node, as
 // the other 0x66 clients do, so the kernel serialises it against them).
 bool PrivacyLight::readPair(int& level, int& status) {
+    if (hub_) return readPairHub(level, status);
     if (!ensureOpen()) {
         return false;
     }
@@ -77,6 +81,7 @@ bool PrivacyLight::readPair(int& level, int& status) {
 }
 
 bool PrivacyLight::writeLevel(int level) {
+    if (hub_) return writeLevelHub(level);
     if (!ensureOpen()) {
         return false;
     }
@@ -92,6 +97,21 @@ bool PrivacyLight::writeLevel(int level) {
     xfer.msgs = &msg;
     xfer.nmsgs = 1;
     return ioctl(fd_, I2C_RDWR, &xfer) >= 0;
+}
+
+bool PrivacyLight::readPairHub(int& level, int& status) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)level;
+    (void)status;
+    errno = EIO;
+    return false;
+}
+
+bool PrivacyLight::writeLevelHub(int level) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)level;
+    errno = EIO;
+    return false;
 }
 
 bool PrivacyLight::apply(int level) {

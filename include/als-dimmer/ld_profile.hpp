@@ -2,6 +2,7 @@
 #define ALS_DIMMER_LD_PROFILE_HPP
 
 #include "als-dimmer/config.hpp"
+#include "als-dimmer/hub_client.hpp"
 #include "json.hpp"
 
 #include <chrono>
@@ -39,7 +40,8 @@ namespace als_dimmer {
 // fail-soft: an absent 0x1E slave disables the feature with one log line.
 class LdProfileController {
 public:
-    LdProfileController(const LdProfileConfig& cfg, const std::string& fallback_i2c_device);
+    LdProfileController(const LdProfileConfig& cfg, const std::string& fallback_i2c_device,
+                        HubClient* hub = nullptr);
     ~LdProfileController();
 
     bool available() const { return !disabled_; }
@@ -76,6 +78,10 @@ private:
     bool writeReg(int reg, int value);
     bool readReg(int reg, int& value);
     bool readBlock(int reg, uint8_t* data, int len);
+    // display-hub transport (hub_client.hpp): one hub request per transaction, page 0 of the
+    // new slave. Null hub_ = direct I2C.
+    bool writeRegHub(int reg, int value);
+    bool readBlockHub(int reg, uint8_t* data, int len);
     void computeTarget();
     void step(bool at_once);
     void verify();
@@ -98,6 +104,7 @@ private:
     int zero_reads_[LD_REGISTER_COUNT];          // consecutive "0 after a non-zero write"
     int unsupported_mask_ = 0;                   // bit per LdRegister index
     bool settled_logged_ = true;
+    HubClient* hub_ = nullptr;
 };
 
 } // namespace als_dimmer

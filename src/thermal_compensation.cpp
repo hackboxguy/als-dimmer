@@ -225,8 +225,15 @@ void ThermalCompensation::pollLoop() {
     }
 }
 
+bool ThermalCompensation::readTempViaHub(double* out) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)out;
+    return false;
+}
+
 bool ThermalCompensation::readTempViaI2c(double* out) {
     if (i2c_device_.empty()) return false;
+    if (hub_) return readTempViaHub(out);
 
     int fd = open(i2c_device_.c_str(), O_RDWR);
     if (fd < 0) return false;

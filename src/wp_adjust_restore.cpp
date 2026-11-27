@@ -46,6 +46,7 @@ const char* const CHANNEL_NAMES[3] = {"r", "g", "b"};
 class WpAdjustBus {
 public:
     WpAdjustBus() : fd_(-1), page_(0) {}
+    explicit WpAdjustBus(HubClient* hub) : fd_(-1), page_(0), hub_(hub) {}
 
     ~WpAdjustBus() {
         if (fd_ >= 0) {
@@ -54,6 +55,11 @@ public:
     }
 
     bool open_bus(const std::string& device, int address, int page) {
+        if (hub_) {   // hub mode: no device node to open
+            page_ = page;
+            address_ = address;
+            return true;
+        }
         page_ = page;
         address_ = address;
         fd_ = open(device.c_str(), O_RDWR);
@@ -78,6 +84,7 @@ public:
     // seen on the 14.6" bench (2026-10-14), the version read returned page-0 0x00 (release ID
     // 0x1014) while disp-settings polled the FPGA, and the calibration was not applied.
     bool read16(int logical_reg, uint16_t& value) {
+        if (hub_) return read16Hub(logical_reg, value);
         uint8_t pointer[2] = {
             static_cast<uint8_t>(page_),
             static_cast<uint8_t>((logical_reg << 1) & 0xFF)
@@ -103,6 +110,7 @@ public:
     }
 
     bool write16(int logical_reg, uint16_t value) {
+        if (hub_) return write16Hub(logical_reg, value);
         uint8_t payload[4] = {
             static_cast<uint8_t>(page_),
             static_cast<uint8_t>((logical_reg << 1) & 0xFF),
@@ -114,9 +122,27 @@ public:
     }
 
 private:
+    // display-hub transport (hub_client.hpp): one hub request per transaction, byte address
+    // logical << 1 on page_ of the new slave. Null hub_ = direct I2C.
+    bool read16Hub(int logical_reg, uint16_t& value) {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        (void)logical_reg;
+        (void)value;
+        errno = EIO;
+        return false;
+    }
+    bool write16Hub(int logical_reg, uint16_t value) {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        (void)logical_reg;
+        (void)value;
+        errno = EIO;
+        return false;
+    }
+
     int fd_;
     int page_;
     int address_ = 0;
+    HubClient* hub_ = nullptr;
 };
 
 struct WpAdjustProfile {
@@ -226,7 +252,8 @@ bool gainsInBootWindow(const WpAdjustProfile& profile) {
 
 WpAdjustRestoreStatus restoreWpAdjustCalibration(
     const WpAdjustCalibrationConfig& cfg,
-    const std::string& fallback_i2c_device) {
+    const std::string& fallback_i2c_device,
+    HubClient* hub) {
     if (!cfg.enabled) {
         // Default-off gate: not opted in, so send no I2C traffic and let the
         // caller run the legacy wpx/wpy/wpz path (Lattice / legacy displays).
@@ -242,7 +269,7 @@ WpAdjustRestoreStatus restoreWpAdjustCalibration(
         return WpAdjustRestoreStatus::NotPresent;
     }
 
-    WpAdjustBus bus;
+    WpAdjustBus bus(hub);
     if (!bus.open_bus(device, cfg.i2c_address, cfg.page)) {
         // Cannot open/select the bus -> cannot tell new from legacy; defer to
         // the legacy path (it self-gates on the output type).

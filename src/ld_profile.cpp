@@ -38,8 +38,9 @@ std::string describe(const int* v) {
 }  // namespace
 
 LdProfileController::LdProfileController(const LdProfileConfig& cfg,
-                                         const std::string& fallback_i2c_device)
-    : cfg_(cfg), device_(cfg.i2c_device.empty() ? fallback_i2c_device : cfg.i2c_device) {
+                                         const std::string& fallback_i2c_device,
+                                         HubClient* hub)
+    : cfg_(cfg), device_(cfg.i2c_device.empty() ? fallback_i2c_device : cfg.i2c_device), hub_(hub) {
     for (int k = 0; k < LD_REGISTER_COUNT; ++k) {
         current_[k] = target_[k] = -1;
         zero_reads_[k] = 0;
@@ -89,6 +90,7 @@ LdProfileController::~LdProfileController() {
 }
 
 bool LdProfileController::openBus() {
+    if (hub_) return true;   // hub mode: no device node to open
     fd_ = open(device_.c_str(), O_RDWR);
     if (fd_ < 0) {
         LOG_WARN("ld_profile", "Cannot open " << device_ << ": " << strerror(errno));
@@ -105,6 +107,7 @@ bool LdProfileController::openBus() {
 }
 
 bool LdProfileController::writeReg(int reg, int value) {
+    if (hub_) return writeRegHub(reg, value);
     uint8_t buf[3] = {PAGE, static_cast<uint8_t>(reg), static_cast<uint8_t>(value)};
     return write(fd_, buf, sizeof(buf)) == static_cast<ssize_t>(sizeof(buf));
 }
@@ -120,6 +123,7 @@ bool LdProfileController::readReg(int reg, int& value) {
 
 // Burst read of `len` registers from `reg` in one I2C_RDWR transaction.
 bool LdProfileController::readBlock(int reg, uint8_t* data, int len) {
+    if (hub_) return readBlockHub(reg, data, len);
     uint8_t ptr[2] = {PAGE, static_cast<uint8_t>(reg)};
     struct i2c_msg msgs[2];
     msgs[0].addr = static_cast<__u16>(cfg_.i2c_address);
@@ -134,6 +138,23 @@ bool LdProfileController::readBlock(int reg, uint8_t* data, int len) {
     xfer.msgs = msgs;
     xfer.nmsgs = 2;
     return ioctl(fd_, I2C_RDWR, &xfer) >= 0;
+}
+
+bool LdProfileController::writeRegHub(int reg, int value) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)reg;
+    (void)value;
+    errno = EIO;
+    return false;
+}
+
+bool LdProfileController::readBlockHub(int reg, uint8_t* data, int len) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)reg;
+    (void)data;
+    (void)len;
+    errno = EIO;
+    return false;
 }
 
 std::string LdProfileController::activeProfile() const {

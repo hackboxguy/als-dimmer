@@ -6,18 +6,20 @@
 #include <sys/ioctl.h>
 #include <linux/i2c-dev.h>
 #include <cstring>
+#include <cerrno>
 #include <algorithm>
 #include <cstdint>   // uint8_t/uint16_t below; not pulled in transitively by GCC 14+
 
 namespace als_dimmer {
 
 I2CDimmerOutput::I2CDimmerOutput(const std::string& device, uint8_t address, DimmerType type,
-                                 int max_native)
+                                 int max_native, HubClient* hub)
     : device_(device)
     , address_(address)
     , type_(type)
     , fd_(-1)
-    , current_brightness_(0) {
+    , current_brightness_(0)
+    , hub_(hub) {
 
     // Set parameters based on dimmer type
     if (type_ == DimmerType::DIMMER_200) {
@@ -73,6 +75,7 @@ I2CDimmerOutput::~I2CDimmerOutput() {
 }
 
 bool I2CDimmerOutput::init() {
+    if (hub_) return initHub();
     // Open I2C device
     fd_ = open(device_.c_str(), O_RDWR);
     if (fd_ < 0) {
@@ -154,7 +157,7 @@ static void decimalToBCD16(int value, uint8_t& msb, uint8_t& lsb) {
 }
 
 bool I2CDimmerOutput::writeI2CBrightness(int native_value) {
-    if (fd_ < 0) {
+    if (fd_ < 0 && !hub_) {
         std::cerr << "[I2CDimmer]  I2C device not initialized\n";
         return false;
     }
@@ -194,6 +197,7 @@ bool I2CDimmerOutput::writeI2CBrightness(int native_value) {
         buffer_len = 6;
     }
 
+    if (hub_) return writeHub(buffer, buffer_len);
     // Write to I2C device
     ssize_t result = write(fd_, buffer, buffer_len);
     if (result != buffer_len) {
@@ -222,7 +226,7 @@ bool I2CDimmerOutput::setWhitePoint(int wpx, int wpy, int wpz) {
 }
 
 bool I2CDimmerOutput::writeWhitePointRegister(uint8_t reg, int value) {
-    if (fd_ < 0) {
+    if (fd_ < 0 && !hub_) {
         std::cerr << "[I2CDimmer]  I2C device not initialized\n";
         return false;
     }
@@ -242,6 +246,7 @@ bool I2CDimmerOutput::writeWhitePointRegister(uint8_t reg, int value) {
         static_cast<uint8_t>(value & 0xFF)
     };
 
+    if (hub_) return writeHub(buffer, static_cast<int>(sizeof(buffer)));
     ssize_t result = write(fd_, buffer, sizeof(buffer));
     if (result != static_cast<ssize_t>(sizeof(buffer))) {
         std::cerr << "[I2CDimmer]  White-point I2C write failed for register 0x"
@@ -254,6 +259,19 @@ bool I2CDimmerOutput::writeWhitePointRegister(uint8_t reg, int value) {
     return true;
 }
 
+bool I2CDimmerOutput::initHub() {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    return true;
+}
+
+bool I2CDimmerOutput::writeHub(const uint8_t* buffer, int buffer_len) {
+    // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+    (void)buffer;
+    (void)buffer_len;
+    errno = EIO;
+    return false;
+}
+
 int I2CDimmerOutput::scaleToNative(int percent) const {
     // Scale 0-100% to native range (0-200, 0-800, or 0-2048)
     return static_cast<int>((percent / 100.0) * max_native_brightness_);
@@ -263,7 +281,8 @@ int I2CDimmerOutput::scaleToNative(int percent) const {
 std::unique_ptr<OutputInterface> createI2CDimmerOutput(const std::string& device,
                                                         uint8_t address,
                                                         const std::string& type,
-                                                        int max_native) {
+                                                        int max_native,
+                                                        HubClient* hub) {
     I2CDimmerOutput::DimmerType dimmer_type;
 
     if (type == "dimmer200") {
@@ -277,7 +296,7 @@ std::unique_ptr<OutputInterface> createI2CDimmerOutput(const std::string& device
         return nullptr;
     }
 
-    return std::make_unique<I2CDimmerOutput>(device, address, dimmer_type, max_native);
+    return std::make_unique<I2CDimmerOutput>(device, address, dimmer_type, max_native, hub);
 }
 
 } // namespace als_dimmer

@@ -2,6 +2,7 @@
 #define ALS_DIMMER_PRIVACY_LIGHT_HPP
 
 #include <chrono>
+#include "als-dimmer/hub_client.hpp"
 #include <cstdint>
 #include <string>
 
@@ -29,7 +30,7 @@ namespace als_dimmer {
  */
 class PrivacyLight {
 public:
-    explicit PrivacyLight(const PrivacyLightConfig& cfg);
+    explicit PrivacyLight(const PrivacyLightConfig& cfg, HubClient* hub = nullptr);
     ~PrivacyLight();
 
     PrivacyLight(const PrivacyLight&) = delete;
@@ -58,8 +59,13 @@ private:
     bool writeLevel(int level);
     bool ensureOpen();
     void closeFd();
+    // display-hub transport (hub_client.hpp): one hub request per transaction. Null hub_ =
+    // direct I2C.
+    bool readPairHub(int& level, int& status);
+    bool writeLevelHub(int level);
 
     PrivacyLightConfig cfg_;
+    HubClient* hub_ = nullptr;
     int fd_ = -1;
     int desired_ = 0;
     bool available_ = false;   // sticky once found: a display power cycle must not hide the slider

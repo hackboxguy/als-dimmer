@@ -16,6 +16,7 @@
 #include "als-dimmer/thermal_compensation.hpp"
 #include "als-dimmer/wp_adjust_restore.hpp"
 #include "als-dimmer/ld_profile.hpp"
+#include "als-dimmer/hub_client.hpp"
 #include "als-dimmer/thermal_limit.hpp"
 #include "json.hpp"
 #include <iostream>
@@ -166,8 +167,8 @@ namespace als_dimmer {
 // Forward declarations - Sensors
 std::unique_ptr<SensorInterface> createFileSensor(const std::string& file_path);
 std::unique_ptr<SensorInterface> createOPTI4001Sensor(const std::string& device, const std::string& address);
-std::unique_ptr<SensorInterface> createFPGAOpti4001Sensor(const std::string& device, const std::string& address, float scale_factor);
-std::unique_ptr<SensorInterface> createFPGAOpti4001LuxSensor(const std::string& device, const std::string& address);
+std::unique_ptr<SensorInterface> createFPGAOpti4001Sensor(const std::string& device, const std::string& address, float scale_factor, HubClient* hub = nullptr);
+std::unique_ptr<SensorInterface> createFPGAOpti4001LuxSensor(const std::string& device, const std::string& address, HubClient* hub = nullptr);
 std::unique_ptr<SensorInterface> createFPGAOpti4001SysfsSensor(const std::string& sysfs_path, float scale_factor);
 std::unique_ptr<SensorInterface> createIocOpt5001Sensor(const std::string& device, const std::string& address, float scale_factor);
 
@@ -179,7 +180,8 @@ std::unique_ptr<OutputInterface> createDDCUtilOutput(int display_number);
 std::unique_ptr<OutputInterface> createI2CDimmerOutput(const std::string& device,
                                                         uint8_t address,
                                                         const std::string& type,
-                                                        int max_native);
+                                                        int max_native,
+                                                        HubClient* hub = nullptr);
 std::unique_ptr<OutputInterface> createFPGASysfsOutput(const std::string& sysfs_path, int max_value);
 std::unique_ptr<OutputInterface> createIocTconOutput(const std::string& device, const std::string& address, int range_lo, int range_hi);
 std::unique_ptr<OutputInterface> createQvueOutput(const std::string& device, const std::string& address,
@@ -211,15 +213,16 @@ std::unique_ptr<OutputInterface> createI2CPwmOutput(const std::string& device,
 } // namespace als_dimmer
 
 // Factory functions
-std::unique_ptr<als_dimmer::SensorInterface> createSensor(const als_dimmer::Config& config) {
+std::unique_ptr<als_dimmer::SensorInterface> createSensor(const als_dimmer::Config& config,
+                                                         als_dimmer::HubClient* hub = nullptr) {
     if (config.sensor.type == "file") {
         return als_dimmer::createFileSensor(config.sensor.file_path);
     } else if (config.sensor.type == "opti4001") {
         return als_dimmer::createOPTI4001Sensor(config.sensor.device, config.sensor.address);
     } else if (config.sensor.type == "fpga_opti4001") {
-        return als_dimmer::createFPGAOpti4001Sensor(config.sensor.device, config.sensor.address, config.sensor.scale_factor);
+        return als_dimmer::createFPGAOpti4001Sensor(config.sensor.device, config.sensor.address, config.sensor.scale_factor, hub);
     } else if (config.sensor.type == "fpga_opti4001_lux") {
-        return als_dimmer::createFPGAOpti4001LuxSensor(config.sensor.device, config.sensor.address);
+        return als_dimmer::createFPGAOpti4001LuxSensor(config.sensor.device, config.sensor.address, hub);
     } else if (config.sensor.type == "ioc_opt5001") {
         return als_dimmer::createIocOpt5001Sensor(config.sensor.device, config.sensor.address, config.sensor.scale_factor);
     } else if (config.sensor.type == "can_als") {
@@ -246,7 +249,8 @@ std::unique_ptr<als_dimmer::SensorInterface> createSensor(const als_dimmer::Conf
     return nullptr;
 }
 
-std::unique_ptr<als_dimmer::OutputInterface> createOutput(const als_dimmer::Config& config) {
+std::unique_ptr<als_dimmer::OutputInterface> createOutput(const als_dimmer::Config& config,
+                                                         als_dimmer::HubClient* hub = nullptr) {
     if (config.output.type == "file") {
         return als_dimmer::createFileOutput(config.output.file_path);
     }
@@ -259,7 +263,7 @@ std::unique_ptr<als_dimmer::OutputInterface> createOutput(const als_dimmer::Conf
         // Parse I2C address from hex string (e.g., "0x1D" -> 0x1D)
         uint8_t address = static_cast<uint8_t>(std::stoul(config.output.address, nullptr, 16));
         return als_dimmer::createI2CDimmerOutput(config.output.device, address, config.output.type,
-                                                config.output.value_range[1]);
+                                                config.output.value_range[1], hub);
     }
     else if (config.output.type == "ioc_tcon") {
         return als_dimmer::createIocTconOutput(
@@ -908,6 +912,12 @@ int main(int argc, char* argv[]) {
     als_dimmer::StateManager state_mgr(config.control.state_file);
     state_mgr.load();
 
+    // display-hub transport (hub_client.hpp): one client for each thread that talks to the
+    // display (review R5), the main loop and the thermal poll thread. Null = direct I2C, the
+    // only mode of this build.
+    als_dimmer::HubClient* hub_main = nullptr;
+    als_dimmer::HubClient* hub_thermal = nullptr;
+
     // Create sensor. If init fails (no hardware, wrong bus, etc.), fall back to
     // a NullSensor and force MANUAL mode so the daemon stays usable as a
     // slider-controlled brightness service.
@@ -918,7 +928,7 @@ int main(int argc, char* argv[]) {
     als_dimmer::OperatingMode restore_mode = state_mgr.getMode();   // the mode to return to when the sensor is back
     bool sensor_retry = false;
     int fallback_manual_brightness = -1;
-    auto sensor = createSensor(config);
+    auto sensor = createSensor(config, hub_main);
     if (sensor && sensor->init()) {
         sensor_available = true;
         LOG_INFO("main", "Sensor initialized: " << sensor->getType());
@@ -940,7 +950,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Create output
-    auto output = createOutput(config);
+    auto output = createOutput(config, hub_main);
     if (!output || !output->init()) {
         LOG_ERROR("main", "Failed to initialize output");
         return 1;
@@ -956,7 +966,7 @@ int main(int argc, char* argv[]) {
     // wp_adjust not opted in) we fall back to the legacy replay (unchanged). Both
     // paths are fail-soft.
     const auto wp_status = als_dimmer::restoreWpAdjustCalibration(
-        config.white_point_calibration.wp_adjust, config.output.device);
+        config.white_point_calibration.wp_adjust, config.output.device, hub_main);
     if (wp_status == als_dimmer::WpAdjustRestoreStatus::NotPresent) {
         restoreWhitePointCalibration(*output, config.white_point_calibration);
     } else {
@@ -969,7 +979,8 @@ int main(int argc, char* argv[]) {
     std::unique_ptr<als_dimmer::LdProfileController> ld_profile;
     if (config.ld_profiles.enabled) {
         ld_profile = std::make_unique<als_dimmer::LdProfileController>(config.ld_profiles,
-                                                                       config.output.device);
+                                                                       config.output.device,
+                                                                       hub_main);
         ld_profile->setDynamicEnabled(state_mgr.getLdDynamicEnabled());
     }
 
@@ -997,6 +1008,7 @@ int main(int argc, char* argv[]) {
     // brightness_to_nits: if anything's wrong, the daemon runs identically
     // to before this feature existed (factor() returns 1.0 always).
     als_dimmer::ThermalCompensation thermal;
+    thermal.setHubClient(hub_thermal);   // the poll thread's own client (review R5)
     if (config.thermal_compensation.enabled &&
         !config.thermal_compensation.factor_table.empty()) {
         if (thermal.loadFactorTable(config.thermal_compensation.factor_table)) {
@@ -1040,7 +1052,7 @@ int main(int argc, char* argv[]) {
 
     // Privacy light on the display IOC (privacy_light.hpp): found at run time, holds the saved
     // level (0 % on a fresh unit) and writes it again whenever the MCU has lost it.
-    als_dimmer::PrivacyLight privacy(config.privacy_light);
+    als_dimmer::PrivacyLight privacy(config.privacy_light, hub_main);
     privacy.setDesired(state_mgr.getPrivacyLevel());
     if (!config.privacy_light.enabled) {
         LOG_INFO("main", "Privacy light disabled in the config");
@@ -1049,7 +1061,7 @@ int main(int argc, char* argv[]) {
     // Privacy film in the display FPGA (privacy_mode.hpp): 0x1E preferred, 0x1D if that is all
     // that answers; offered on supported images only. Holds the saved choice (OFF on a fresh
     // unit) and writes it again after every FPGA restart.
-    als_dimmer::PrivacyMode privacy_mode(config.privacy_mode);
+    als_dimmer::PrivacyMode privacy_mode(config.privacy_mode, hub_main);
     privacy_mode.setDesired(state_mgr.getPrivacyMode());
     if (!config.privacy_mode.enabled) {
         LOG_INFO("main", "Privacy mode disabled in the config");
@@ -1215,7 +1227,7 @@ int main(int argc, char* argv[]) {
                 ld_profile->retryProbe();
             }
             if (sensor_retry) {
-                auto fresh = createSensor(config);
+                auto fresh = createSensor(config, hub_main);
                 // init() plus one healthy reading (a sensor whose init cannot fail, e.g. "file", would
                 // otherwise flap between recovered and demoted)
                 if (fresh && fresh->init() && (fresh->readLux(), fresh->isHealthy())) {

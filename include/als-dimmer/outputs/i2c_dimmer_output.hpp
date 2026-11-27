@@ -2,6 +2,7 @@
 #define ALS_DIMMER_I2C_DIMMER_OUTPUT_HPP
 
 #include "als-dimmer/interfaces.hpp"
+#include "als-dimmer/hub_client.hpp"
 #include <string>
 #include <cstdint>
 
@@ -54,7 +55,7 @@ public:
      *        limits -- see the constructor.
      */
     I2CDimmerOutput(const std::string& device, uint8_t address, DimmerType type,
-                    int max_native = 0);
+                    int max_native = 0, HubClient* hub = nullptr);
     ~I2CDimmerOutput();
 
     bool init() override;
@@ -92,6 +93,14 @@ private:
      * @return true on success
      */
     bool writeWhitePointRegister(uint8_t reg, int value);
+
+    // display-hub transport (hub_client.hpp). init() needs no hub (review R9: a hub that is
+    // down must show up as failed writes, not as an init failure); the final write() of the
+    // two write functions goes to the hub, with the buffer the direct code built. Null hub_ =
+    // direct I2C.
+    HubClient* hub_ = nullptr;
+    bool initHub();
+    bool writeHub(const uint8_t* buffer, int buffer_len);
 
     /**
      * Scale percentage (0-100) to native brightness value

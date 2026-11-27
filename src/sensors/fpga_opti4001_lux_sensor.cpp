@@ -1,4 +1,5 @@
 #include "als-dimmer/interfaces.hpp"
+#include "als-dimmer/hub_client.hpp"
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -30,11 +31,12 @@ namespace als_dimmer {
  */
 class FPGAOpti4001LuxSensor : public SensorInterface {
 public:
-    FPGAOpti4001LuxSensor(const std::string& device, uint8_t address)
+    FPGAOpti4001LuxSensor(const std::string& device, uint8_t address, HubClient* hub = nullptr)
         : device_(device)
         , address_(address)
         , i2c_fd_(-1)
         , healthy_(false)
+        , hub_(hub)
     {}
 
     ~FPGAOpti4001LuxSensor() {
@@ -44,6 +46,7 @@ public:
     }
 
     bool init() override {
+        if (hub_) return initHub();
         std::cout << "[FPGA_OPT4001_LUX] Initializing on " << device_
                   << " at address 0x" << std::hex << (int)address_ << std::dec << "\n";
 
@@ -84,7 +87,7 @@ public:
     }
 
     float readLux() override {
-        if (i2c_fd_ < 0) {
+        if (i2c_fd_ < 0 && !hub_) {
             std::cerr << "[FPGA_OPT4001_LUX] Sensor not initialized\n";
             healthy_ = false;
             return -1.0f;
@@ -162,6 +165,7 @@ private:
     // slave's pointer and the 4 bytes come from another register (same race as the wp_adjust
     // restore, 2026-10-14).
     bool readLuxRegister(uint32_t& value) {
+        if (hub_) return readLuxRegisterHub(value);
         uint8_t cmd[4] = {0x00, 0x00, 0x00, 0x0C};
         uint8_t buf[4] = {0, 0, 0, 0};
         struct i2c_msg msgs[2];
@@ -201,14 +205,29 @@ private:
     int fail_streak_ = 0;
     int i2c_fd_;
     bool healthy_;
+
+    // display-hub transport (hub_client.hpp): init() without opening the bus, and the lux
+    // register read as one hub request. Null hub_ = the direct code above.
+    HubClient* hub_ = nullptr;
+    bool initHub() {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        return false;
+    }
+    bool readLuxRegisterHub(uint32_t& value) {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        (void)value;
+        errno = EIO;
+        return false;
+    }
 };
 
 std::unique_ptr<SensorInterface> createFPGAOpti4001LuxSensor(
     const std::string& device,
-    const std::string& address_str)
+    const std::string& address_str,
+    HubClient* hub)
 {
     uint8_t address = static_cast<uint8_t>(std::stoi(address_str, nullptr, 16));
-    return std::make_unique<FPGAOpti4001LuxSensor>(device, address);
+    return std::make_unique<FPGAOpti4001LuxSensor>(device, address, hub);
 }
 
 } // namespace als_dimmer

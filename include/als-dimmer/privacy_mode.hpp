@@ -2,6 +2,7 @@
 #define ALS_DIMMER_PRIVACY_MODE_HPP
 
 #include <array>
+#include "als-dimmer/hub_client.hpp"
 #include <chrono>
 #include <cstdint>
 #include <string>
@@ -39,7 +40,7 @@ namespace als_dimmer {
  */
 class PrivacyMode {
 public:
-    explicit PrivacyMode(const PrivacyModeConfig& cfg);
+    explicit PrivacyMode(const PrivacyModeConfig& cfg, HubClient* hub = nullptr);
     ~PrivacyMode();
 
     PrivacyMode(const PrivacyMode&) = delete;
@@ -71,11 +72,17 @@ private:
     bool readPrivacy(uint8_t& raw);
     bool ensureOpen();
     void closeFd();
+    // display-hub transport (hub_client.hpp): one hub request per transaction (0x1E page 0, or
+    // 0x1D). Null hub_ = direct I2C.
+    bool readNewHub(uint8_t reg, uint8_t* buf, uint16_t len);
+    bool readLegacyHub(uint8_t reg, uint8_t* buf, uint16_t len);
+    bool writeRegHub(uint8_t value);
     // Reads version / chip ID / bitstream type on 0x1E and decides available_.
     void identify();
     bool writeVerified(bool on);
 
     PrivacyModeConfig cfg_;
+    HubClient* hub_ = nullptr;
     int fd_ = -1;
     bool desired_ = false;
     Slave slave_ = Slave::None;

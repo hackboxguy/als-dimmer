@@ -1,7 +1,9 @@
 #include "als-dimmer/interfaces.hpp"
+#include "als-dimmer/hub_client.hpp"
 #include <iostream>
 #include <memory>
 #include <cstring>
+#include <cerrno>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -29,8 +31,8 @@ namespace als_dimmer {
  */
 class FPGAOpti4001Sensor : public SensorInterface {
 public:
-    FPGAOpti4001Sensor(const std::string& device, uint8_t address, float scale_factor)
-        : device_(device), address_(address), scale_factor_(scale_factor), i2c_fd_(-1), healthy_(false) {}
+    FPGAOpti4001Sensor(const std::string& device, uint8_t address, float scale_factor, HubClient* hub = nullptr)
+        : device_(device), address_(address), scale_factor_(scale_factor), i2c_fd_(-1), healthy_(false), hub_(hub) {}
 
     ~FPGAOpti4001Sensor() {
         if (i2c_fd_ >= 0) {
@@ -39,6 +41,7 @@ public:
     }
 
     bool init() override {
+        if (hub_) return initHub();
         std::cout << "[FPGA_OPT4001] Initializing on " << device_
                   << " at address 0x" << std::hex << (int)address_ << std::dec << "\n";
 
@@ -74,6 +77,7 @@ public:
     }
 
     float readLux() override {
+        if (hub_) return readLuxHub();
         if (i2c_fd_ < 0) {
             std::cerr << "[FPGA_OPT4001] Sensor not initialized\n";
             healthy_ = false;
@@ -149,13 +153,27 @@ private:
     float scale_factor_;
     int i2c_fd_;
     bool healthy_;
+
+    // display-hub transport (hub_client.hpp): init() without opening the bus, and readLux()'s
+    // write() + read() pair as one split hub read (two transfers, as today). Null hub_ = the
+    // direct code above.
+    HubClient* hub_ = nullptr;
+    bool initHub() {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        return false;
+    }
+    float readLuxHub() {
+        // display-hub transport: commit B fills this in. Never reached while hub_ is null.
+        healthy_ = false;
+        return -1.0f;
+    }
 };
 
 // Factory function
-std::unique_ptr<SensorInterface> createFPGAOpti4001Sensor(const std::string& device, const std::string& address_str, float scale_factor) {
+std::unique_ptr<SensorInterface> createFPGAOpti4001Sensor(const std::string& device, const std::string& address_str, float scale_factor, HubClient* hub) {
     // Parse hex address string (e.g., "0x1D")
     uint8_t address = std::stoi(address_str, nullptr, 16);
-    return std::make_unique<FPGAOpti4001Sensor>(device, address, scale_factor);
+    return std::make_unique<FPGAOpti4001Sensor>(device, address, scale_factor, hub);
 }
 
 } // namespace als_dimmer
