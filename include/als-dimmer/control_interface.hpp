@@ -5,6 +5,7 @@
 #include "config.hpp"
 #include <string>
 #include <vector>
+#include <memory>
 #include <thread>
 #include <mutex>
 #include <atomic>
@@ -64,6 +65,7 @@ private:
     void acceptTcpClients();
     void acceptUnixClients();
     void handleClient(int client_fd, SocketType socket_type);
+    void startClientThread(int client_fd, SocketType socket_type);
     std::string processJsonCommand(const std::string& json_command);
     bool createUnixSocket();
     bool setUnixSocketPermissions();
@@ -81,7 +83,16 @@ private:
 
     std::atomic<bool> running_;
 
-    std::vector<std::thread> client_threads_;
+    // One handler thread per connection. A finished handler is joined by the next accept
+    // (startClientThread), so the vector holds only the live ones plus those finished since the
+    // last accept; without that every connection left an exited, unjoined thread behind (its
+    // 8 MB stack mapped, ~12 KB resident) until stop(). Both accept threads add to it.
+    struct ClientThread {
+        std::thread thread;
+        std::shared_ptr<std::atomic<bool>> done;
+    };
+    std::vector<ClientThread> client_threads_;
+    std::mutex client_threads_mutex_;
     std::vector<int> client_fds_;
     std::mutex clients_mutex_;
 

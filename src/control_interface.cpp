@@ -142,9 +142,10 @@ void ControlInterface::stop() {
     }
 
     // Wait for client threads
-    for (auto& thread : client_threads_) {
-        if (thread.joinable()) {
-            thread.join();
+    std::lock_guard<std::mutex> lock(client_threads_mutex_);
+    for (auto& client : client_threads_) {
+        if (client.thread.joinable()) {
+            client.thread.join();
         }
     }
     client_threads_.clear();
@@ -316,7 +317,7 @@ void ControlInterface::acceptTcpClients() {
         }
 
         // Create thread to handle client
-        client_threads_.push_back(std::thread(&ControlInterface::handleClient, this, client_fd, SocketType::TCP));
+        startClientThread(client_fd, SocketType::TCP);
     }
 }
 
@@ -351,8 +352,29 @@ void ControlInterface::acceptUnixClients() {
         }
 
         // Create thread to handle client
-        client_threads_.push_back(std::thread(&ControlInterface::handleClient, this, client_fd, SocketType::UNIX));
+        startClientThread(client_fd, SocketType::UNIX);
     }
+}
+
+void ControlInterface::startClientThread(int client_fd, SocketType socket_type) {
+    std::lock_guard<std::mutex> lock(client_threads_mutex_);
+    // Join the handlers that have finished since the last connection (see the header).
+    for (auto it = client_threads_.begin(); it != client_threads_.end();) {
+        if (it->done->load()) {
+            it->thread.join();
+            it = client_threads_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    auto done = std::make_shared<std::atomic<bool>>(false);
+    client_threads_.push_back(ClientThread{
+        std::thread([this, client_fd, socket_type, done] {
+            handleClient(client_fd, socket_type);
+            done->store(true);
+        }),
+        done});
+    LOG_DEBUG("ControlInterface", "Client threads: " << client_threads_.size());
 }
 
 void ControlInterface::handleClient(int client_fd, SocketType socket_type) {
