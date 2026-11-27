@@ -43,6 +43,7 @@ set(CORE_SOURCES
     src/outputs/ioc_tcon_output.cpp
     src/outputs/qvue_output.cpp
     src/outputs/qvue_ioc_output.cpp
+    src/hub_client.cpp
 )
 
 # Create executable
@@ -77,6 +78,43 @@ endif()
 target_compile_options(als-dimmer PRIVATE
     -Wall -Wextra -Wpedantic -Werror
 )
+
+# ============================================================================
+# Tests (display-hub transport, display-hub plan §9.1). Off by default: the image
+# build is unchanged. cmake -DALS_DIMMER_BUILD_TESTS=ON, then ctest.
+# ============================================================================
+option(ALS_DIMMER_BUILD_TESTS "Build the display-hub transport tests" OFF)
+if(ALS_DIMMER_BUILD_TESTS)
+    enable_testing()
+    add_executable(als-dimmer-tests
+        tests/test_main.cpp
+        tests/fake_display.cpp
+        tests/fake_i2c.cpp
+        tests/fake_hub.cpp
+        tests/test_hub_client.cpp
+        tests/test_fixtures.cpp
+        tests/test_seams.cpp
+        src/hub_client.cpp
+        src/ld_profile.cpp
+        src/privacy_light.cpp
+        src/privacy_mode.cpp
+        src/wp_adjust_restore.cpp
+        src/thermal_compensation.cpp
+        src/sensors/fpga_opti4001_sensor.cpp
+        src/sensors/fpga_opti4001_lux_sensor.cpp
+        src/outputs/i2c_dimmer_output.cpp
+    )
+    target_include_directories(als-dimmer-tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    # The tests interpose open/ioctl/read/write for /dev/fake-i2c* (tests/fake_i2c.cpp): no
+    # fortified wrappers around them.
+    target_compile_options(als-dimmer-tests PRIVATE -Wall -Wextra -U_FORTIFY_SOURCE)
+    target_compile_definitions(als-dimmer-tests PRIVATE ALS_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(als-dimmer-tests PRIVATE pthread ${CMAKE_DL_LIBS})
+    add_test(NAME display-hub-transport COMMAND als-dimmer-tests)
+endif()
 
 # ============================================================================
 # Client utility executable

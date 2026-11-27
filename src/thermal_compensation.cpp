@@ -225,8 +225,19 @@ void ThermalCompensation::pollLoop() {
     }
 }
 
+// readTempViaI2c() through the poll thread's own hub client: ioc.read of the 2-byte register, the
+// same int16 big-endian x scale conversion.
+bool ThermalCompensation::readTempViaHub(double* out) {
+    uint8_t data[2] = {0, 0};
+    if (!hub_->iocRead(i2c_register_, data, 2)) return false;
+    int16_t raw = static_cast<int16_t>((data[0] << 8) | data[1]);
+    *out = static_cast<double>(raw) * i2c_scale_;
+    return true;
+}
+
 bool ThermalCompensation::readTempViaI2c(double* out) {
     if (i2c_device_.empty()) return false;
+    if (hub_) return readTempViaHub(out);
 
     int fd = open(i2c_device_.c_str(), O_RDWR);
     if (fd < 0) return false;

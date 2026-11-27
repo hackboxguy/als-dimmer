@@ -10,6 +10,8 @@
 #include <thread>
 #include <vector>
 
+#include "als-dimmer/hub_client.hpp"
+
 namespace als_dimmer {
 
 /**
@@ -71,6 +73,14 @@ public:
                             uint8_t i2c_address,
                             uint16_t register_addr,
                             double scale);
+
+    /**
+     * display-hub transport (hub_client.hpp) for the I2C temperature source. The poll thread
+     * uses this client only, never the main loop's (one client per thread, review R5), so a
+     * slow temperature read cannot stall the control loop. Call before startPolling(); null
+     * (the default) = direct I2C.
+     */
+    void setHubClient(HubClient* hub) { hub_ = hub; }
 
     /**
      * Spawn the temperature polling thread. `temp_command` is a shell command
@@ -163,6 +173,7 @@ private:
     // Returns true on success and writes the temperature in degC to *out.
     // Returns false (without modifying *out) on any kind of error.
     bool readTempViaI2c(double* out);
+    bool readTempViaHub(double* out);   // hub mode of readTempViaI2c()
     bool readTempViaCommand(double* out);
 
     static double parseTempFromOutput(const std::string& output);
@@ -193,6 +204,7 @@ private:
     uint8_t i2c_address_ = 0;
     uint16_t i2c_register_ = 0;
     double i2c_scale_ = 0.1;
+    HubClient* hub_ = nullptr;          // set before startPolling(), then used by the poll thread only
     // Fallback-tracking flags for log throttling - mu_-protected
     bool warned_about_i2c_failure_ = false;
     bool logged_first_i2c_success_ = false;

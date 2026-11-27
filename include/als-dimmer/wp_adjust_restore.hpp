@@ -2,6 +2,7 @@
 #define ALS_DIMMER_WP_ADJUST_RESTORE_HPP
 
 #include "als-dimmer/config.hpp"
+#include "als-dimmer/hub_client.hpp"
 
 #include <string>
 
@@ -48,7 +49,8 @@ enum class WpAdjustRestoreStatus {
 // output's I2C bus, config.output.device).
 WpAdjustRestoreStatus restoreWpAdjustCalibration(
     const WpAdjustCalibrationConfig& cfg,
-    const std::string& fallback_i2c_device);
+    const std::string& fallback_i2c_device,
+    HubClient* hub = nullptr);   // display-hub transport (hub_client.hpp); null = direct I2C
 
 } // namespace als_dimmer
 

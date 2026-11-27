@@ -7,6 +7,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdio>
 
 namespace als_dimmer {
@@ -44,12 +45,13 @@ std::string hexByte(int v) {
 }
 }  // namespace
 
-PrivacyMode::PrivacyMode(const PrivacyModeConfig& cfg)
-    : cfg_(cfg), next_check_(std::chrono::steady_clock::now()) {}
+PrivacyMode::PrivacyMode(const PrivacyModeConfig& cfg, HubClient* hub)
+    : cfg_(cfg), hub_(hub), next_check_(std::chrono::steady_clock::now()) {}
 
 PrivacyMode::~PrivacyMode() { closeFd(); }
 
 bool PrivacyMode::ensureOpen() {
+    if (hub_) return true;   // hub mode: no device node to open
     if (fd_ >= 0) {
         return true;
     }
@@ -58,6 +60,7 @@ bool PrivacyMode::ensureOpen() {
 }
 
 void PrivacyMode::closeFd() {
+    if (hub_) return;
     if (fd_ >= 0) {
         close(fd_);
         fd_ = -1;
@@ -67,6 +70,7 @@ void PrivacyMode::closeFd() {
 // [page 0, reg] + read in one repeated-start transfer, so no other client can
 // move the 0x1E page pointer in between.
 bool PrivacyMode::readNew(uint8_t reg, uint8_t* buf, uint16_t len) {
+    if (hub_) return readNewHub(reg, buf, len);
     if (!ensureOpen()) {
         return false;
     }
@@ -87,6 +91,7 @@ bool PrivacyMode::readNew(uint8_t reg, uint8_t* buf, uint16_t len) {
 }
 
 bool PrivacyMode::readLegacy(uint8_t reg, uint8_t* buf, uint16_t len) {
+    if (hub_) return readLegacyHub(reg, buf, len);
     if (!ensureOpen()) {
         return false;
     }
@@ -117,6 +122,7 @@ bool PrivacyMode::readPrivacy(uint8_t& raw) {
 }
 
 bool PrivacyMode::writeReg(uint8_t value) {
+    if (hub_) return writeRegHub(value);
     if (!ensureOpen() || slave_ == Slave::None) {
         return false;
     }
@@ -143,6 +149,26 @@ bool PrivacyMode::writeReg(uint8_t value) {
     xfer.msgs = &msg;
     xfer.nmsgs = 1;
     return ioctl(fd_, I2C_RDWR, &xfer) == 1;
+}
+
+// readNew() / readLegacy() / writeReg() through the hub, one transaction each: fpga.read on the
+// new slave page 0 or on the legacy slave, fpga.write of 0x34 on the slave the FPGA answers on. The
+// legacy write is unreachable (available_ stays false on a 0x1D-only image), as in the direct code;
+// the hub refuses it (not in its register map) should it ever be reached.
+bool PrivacyMode::readNewHub(uint8_t reg, uint8_t* buf, uint16_t len) {
+    return hub_->fpgaRead(HubClient::Slave::New, 0, reg, buf, len);
+}
+
+bool PrivacyMode::readLegacyHub(uint8_t reg, uint8_t* buf, uint16_t len) {
+    return hub_->fpgaRead(HubClient::Slave::Legacy, 0, reg, buf, len);
+}
+
+bool PrivacyMode::writeRegHub(uint8_t value) {
+    if (slave_ == Slave::None) {
+        return false;
+    }
+    return hub_->fpgaWrite(slave_ == Slave::New ? HubClient::Slave::New : HubClient::Slave::Legacy, 0,
+                           REG_PRIVACY, &value, 1);
 }
 
 void PrivacyMode::identify() {

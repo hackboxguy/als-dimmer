@@ -483,6 +483,21 @@ Config Config::loadFromFile(const std::string& filename) {
         }
     }
 
+    // Parse display_hub (optional; off by default; see DisplayHubConfig).
+    if (j.contains("display_hub")) {
+        auto& dj = j["display_hub"];
+        auto& dh = config.display_hub;
+        if (dj.contains("enabled")) dh.enabled = dj["enabled"].get<bool>();
+        if (dj.contains("socket")) dh.socket = dj["socket"].get<std::string>();
+        if (dj.contains("timeout_ms")) dh.timeout_ms = dj["timeout_ms"].get<int>();
+        if (dj.contains("startup_wait_ms")) dh.startup_wait_ms = dj["startup_wait_ms"].get<int>();
+        if (dj.contains("reply_grace_ms")) dh.reply_grace_ms = dj["reply_grace_ms"].get<int>();
+        if (dh.socket.empty() || dh.timeout_ms < 1 || dh.startup_wait_ms < 0 || dh.reply_grace_ms < 0) {
+            throw ConfigError("display_hub: socket must be set, timeout_ms >= 1, startup_wait_ms >= 0, "
+                              "reply_grace_ms >= 0");
+        }
+    }
+
     // Parse privacy_mode (optional; on by default, detected at run time).
     if (j.contains("privacy_mode")) {
         auto& pj = j["privacy_mode"];
