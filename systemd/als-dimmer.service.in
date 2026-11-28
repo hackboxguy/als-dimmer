@@ -12,6 +12,9 @@ ExecStart=@CMAKE_INSTALL_PREFIX@/bin/als-dimmer --config @CMAKE_INSTALL_PREFIX@/
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=5s
+# A stop saves the state and exits within about a second (ControlInterface::stop() wakes its
+# clients with shutdown()); 10 s is only a backstop before systemd's SIGKILL, instead of 90 s.
+TimeoutStopSec=10s
 StandardOutput=journal
 StandardError=journal
 

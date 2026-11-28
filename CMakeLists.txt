@@ -94,6 +94,9 @@ if(ALS_DIMMER_BUILD_TESTS)
         tests/test_hub_client.cpp
         tests/test_fixtures.cpp
         tests/test_seams.cpp
+        tests/test_control_stop.cpp
+        src/control_interface.cpp
+        src/json_protocol.cpp
         src/hub_client.cpp
         src/ld_profile.cpp
         src/privacy_light.cpp
@@ -114,6 +117,8 @@ if(ALS_DIMMER_BUILD_TESTS)
     target_compile_definitions(als-dimmer-tests PRIVATE ALS_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_link_libraries(als-dimmer-tests PRIVATE pthread ${CMAKE_DL_LIBS})
     add_test(NAME display-hub-transport COMMAND als-dimmer-tests)
+    # A hang (stop() waiting on a client, 2026-11-28) must fail, not block the run.
+    set_tests_properties(display-hub-transport PROPERTIES TIMEOUT 120)
 endif()
 
 # ============================================================================

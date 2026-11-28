@@ -130,15 +130,19 @@ void ControlInterface::stop() {
         unix_accept_thread_.join();
     }
 
-    // Close all client connections
+    // Wake every client handler. Each one sits in a blocking recv() on its connection, and
+    // close() from this thread does not wake a recv() on Linux: the join below then waited for
+    // the client (display-hub-web, the USB gadget's bridge keep their connection open), and
+    // every `systemctl stop` hung until systemd's 90 s SIGKILL. shutdown() makes the recv()
+    // return 0; the handler then closes its own fd and removes it from client_fds_ as on a
+    // normal disconnect, so the fd is closed exactly once.
     {
         std::lock_guard<std::mutex> lock(clients_mutex_);
         for (int fd : client_fds_) {
             if (fd >= 0) {
-                close(fd);
+                shutdown(fd, SHUT_RDWR);
             }
         }
-        client_fds_.clear();
     }
 
     // Wait for client threads
