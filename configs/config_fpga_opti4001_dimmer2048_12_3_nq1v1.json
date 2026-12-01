@@ -84,8 +84,9 @@
     "sweep_table": "calibrations/dimmer_12_3_nq1v1.csv"
   },
 
+  "_comment_thermal_compensation_off": "Off on the 12.3-inch NQ1 (owner, 2026-12-01): its driver board has no display IOC, so the backlight NTC behind 0x66 0x1002 does not exist there and every read failed (one failed I2C transaction every 30 s). Nits are then the brightness table's, with no temperature correction (factor 1.0).",
   "thermal_compensation": {
-    "enabled": true,
+    "enabled": false,
     "factor_table": "calibrations/dimmer_12_3_nq1v1_thermal_factor.csv",
     "i2c_temp_source": {
       "device": "/dev/i2c-1",
