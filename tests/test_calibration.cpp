@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "als-dimmer/brightness_to_nits_lut.hpp"
+#include "als-dimmer/json_protocol.hpp"
 #include "als-dimmer/thermal_compensation.hpp"
 #include "test.hpp"
 
@@ -73,4 +74,22 @@ TEST(shipped_tables_are_marked_reference) {
         REQUIRE(th.loadFactorTable(std::string(ALS_TEST_SOURCE_DIR) + "/calibrations/" + f));
         if (th.provenance() != "reference") t::fail(__FILE__, __LINE__, std::string(f) + ": " + th.provenance());
     }
+}
+
+// get_status's lux before the first valid sensor read: null with a null age (the NQ1 rig, als-dimmer
+// started in manual mode with minimal_i2c: it reported lux 0.0, and the USB bridge sent that as a
+// valid reading). After a read: the age, and lux as measured.
+TEST(lux_null_before_the_first_read) {
+    nlohmann::json e = nlohmann::json::object();
+    protocol::addLuxAge(e, -1);
+    CHECK(e["lux"].is_null());
+    CHECK(e["lux_age_ms"].is_null());
+    nlohmann::json f = nlohmann::json::object();
+    protocol::addLuxAge(f, 1234);
+    CHECK_EQ(f["lux_age_ms"].get<int64_t>(), 1234);
+    CHECK(!f.contains("lux"));     // the measured value from generateStatusResponse stays
+    const std::string s = protocol::generateStatusResponse("manual", 40, 0.0f, "", "available", false, 0.0, false,
+                                                           false, 0.0, 1.0, e);
+    nlohmann::json r = nlohmann::json::parse(s);
+    CHECK(r["data"]["lux"].is_null());
 }

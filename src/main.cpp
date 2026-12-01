@@ -531,7 +531,7 @@ std::string processCommand(const std::string& command,
                         status_extra["thermal_limiting"] = thermal_limit.factorPercent() < 100 ||
                                                            thermal_limit.boostSuppressed();
                     }
-                    status_extra["lux_age_ms"] = lux_age_ms >= 0 ? json(lux_age_ms) : json(nullptr);
+                    addLuxAge(status_extra, lux_age_ms);
                     status_extra["calibration_source"] = b2n_lut.is_loaded() ? json(b2n_lut.provenance()) : json(nullptr);
                     status_extra["privacy"] = privacy.status();
                     status_extra["privacy_mode"] = privacy_mode.status();

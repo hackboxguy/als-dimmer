@@ -83,6 +83,11 @@ std::string generateResponse(ResponseStatus status,
     return response.dump();
 }
 
+void addLuxAge(json& extra, int64_t lux_age_ms) {
+    extra["lux_age_ms"] = lux_age_ms >= 0 ? json(lux_age_ms) : json(nullptr);
+    if (lux_age_ms < 0) extra["lux"] = nullptr;
+}
+
 std::string generateStatusResponse(const std::string& mode,
                                    int current_brightness,
                                    float current_lux,

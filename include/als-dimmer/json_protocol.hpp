@@ -1,6 +1,7 @@
 #ifndef ALS_DIMMER_JSON_PROTOCOL_HPP
 #define ALS_DIMMER_JSON_PROTOCOL_HPP
 
+#include <cstdint>
 #include <string>
 #include <memory>
 #include "json.hpp"
@@ -58,6 +59,13 @@ ParsedCommand parseCommand(const std::string& json_str);
 std::string generateResponse(ResponseStatus status,
                             const std::string& message,
                             const json& data = json::object());
+
+// get_status's lux age (lux_age_ms, -1 = no valid sensor read yet): sets "lux_age_ms" in extra,
+// and "lux": null while there was no valid read (started in manual mode with minimal_i2c, or the
+// sensor never answered): lux is then unknown, not 0. Clients take null as "no reading": the web
+// page shows none, disp-settings' toDouble gives the 0 it showed before, the USB bridge asks the
+// hub instead.
+void addLuxAge(nlohmann::json& extra, int64_t lux_age_ms);
 
 // Generate status response (for GET_STATUS command)
 // sensor_status:    "available" or "unavailable" - lets clients grey out the AUTO toggle.
