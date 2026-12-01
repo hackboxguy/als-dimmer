@@ -1,4 +1,5 @@
 # als-dimmer thermal compensation factor table
+# provenance=reference
 # label=dimmer_15_6_0od_warm
 # reference_temp_c=38.50
 # source=thermal-luminance-profile-15-6-0od.csv

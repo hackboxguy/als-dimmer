@@ -440,6 +440,11 @@ def main():
                          "Stdout is parsed for the first float. Empty/failed -> column blank.")
     ap.add_argument("--label", default="",
                     help="Free-form label written into CSV header (e.g. cold/warm/hot)")
+    ap.add_argument("--provenance", choices=("measured", "reference"), default="measured",
+                    help="written as '# provenance=': measured (this unit, the default) or reference "
+                         "(a table to ship with the image for units of the type)")
+    ap.add_argument("--unit", default="",
+                    help="the unit measured (the display IOC's short chip serial), written as '# unit='")
 
     # Display content / warmup hooks. None = use platform default (micropanel/
     # launcher-client) if available, else skip. Empty string = explicitly skip.
@@ -737,6 +742,11 @@ def _write_csv(args, output_type, planned_steps, rows, aborted_reason,
         f.write("# als-dimmer brightness-to-nits sweep\n")
         if args.label:
             f.write(f"# label={args.label}\n")
+        # Where the table came from: als-dimmer reports it (calibration_source), and only
+        # "measured" makes the nits trustworthy for this unit.
+        f.write(f"# provenance={args.provenance}\n")
+        if args.unit:
+            f.write(f"# unit={args.unit}\n")
         f.write(f"# output_type={output_type}\n")
         f.write(f"# timestamp={datetime.datetime.now().astimezone().isoformat()}\n")
         f.write(f"# step_pct={args.step} settle_seconds={args.settle_seconds} "

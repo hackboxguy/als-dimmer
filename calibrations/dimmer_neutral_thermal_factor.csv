@@ -1,4 +1,5 @@
 # als-dimmer thermal compensation factor table (BLENDED neutral)
+# provenance=reference
 # label=neutral
 # reference_temp_c=38.50
 # blended_from=dimmer_12_3_nq1v1_thermal_factor.csv,dimmer_15_6_0od_thermal_factor.csv

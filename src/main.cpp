@@ -449,6 +449,7 @@ std::string processCommand(const std::string& command,
                           als_dimmer::StateManager& state_mgr,
                           als_dimmer::ControlInterface& control,
                           float current_lux,
+                          int64_t lux_age_ms,
                           int current_brightness,
                           std::chrono::steady_clock::time_point& manual_temp_start,
                           als_dimmer::ZoneMapper* zone_mapper,
@@ -530,6 +531,8 @@ std::string processCommand(const std::string& command,
                         status_extra["thermal_limiting"] = thermal_limit.factorPercent() < 100 ||
                                                            thermal_limit.boostSuppressed();
                     }
+                    status_extra["lux_age_ms"] = lux_age_ms >= 0 ? json(lux_age_ms) : json(nullptr);
+                    status_extra["calibration_source"] = b2n_lut.is_loaded() ? json(b2n_lut.provenance()) : json(nullptr);
                     status_extra["privacy"] = privacy.status();
                     status_extra["privacy_mode"] = privacy_mode.status();
                     return generateStatusResponse(
@@ -696,7 +699,14 @@ std::string processCommand(const std::string& command,
                         data["label"] = b2n_lut.label();
                         data["output_type"] = b2n_lut.output_type_tag();
                         data["row_count"] = static_cast<int>(b2n_lut.row_count());
+                        // Where the table came from: only "measured" is this unit's calibration.
+                        data["calibration_source"] = b2n_lut.provenance();
+                        data["calibration_unit"] = b2n_lut.unit().empty() ? json(nullptr) : json(b2n_lut.unit());
+                        data["calibration_timestamp"] = b2n_lut.timestamp().empty() ? json(nullptr) : json(b2n_lut.timestamp());
                     } else {
+                        data["calibration_source"] = nullptr;
+                        data["calibration_unit"] = nullptr;
+                        data["calibration_timestamp"] = nullptr;
                         data["min_nits"] = nullptr;
                         data["max_nits"] = nullptr;
                         data["label"] = "";
@@ -712,6 +722,9 @@ std::string processCommand(const std::string& command,
                         data["thermal_factor_min"] = thermal.minFactor();
                         data["thermal_factor_max"] = thermal.maxFactor();
                         data["thermal_row_count"] = static_cast<int>(thermal.rowCount());
+                        data["thermal_source"] = thermal.provenance();
+                        data["thermal_unit"] = thermal.unit().empty() ? json(nullptr) : json(thermal.unit());
+                        data["thermal_timestamp"] = thermal.generatedAt().empty() ? json(nullptr) : json(thermal.generatedAt());
                         if (thermal.hasReading()) {
                             data["backlight_temp_c"] = thermal.lastTempC();
                             data["thermal_factor"] = thermal.factor();
@@ -728,6 +741,7 @@ std::string processCommand(const std::string& command,
                     json data;
                     data["brightness_pct"] = current_brightness;
                     data["calibrated"] = b2n_lut.is_loaded();
+                    data["calibration_source"] = b2n_lut.is_loaded() ? json(b2n_lut.provenance()) : json(nullptr);
                     if (b2n_lut.is_loaded()) {
                         bool clamped_unused = false;
                         double nits = b2n_lut.pctToNits(static_cast<double>(current_brightness),
@@ -1235,6 +1249,11 @@ int main(int argc, char* argv[]) {
     int retry_count = 0;
     float current_lux = 0.0f;
     bool lux_read_failing = false;   // the last lux read failed (display off or unreachable)
+    // When the sensor last gave a valid lux: get_status's lux_age_ms. A client (the USB bridge's
+    // lux event) sees from it that current_lux is stale: manual mode with minimal_i2c (no reads),
+    // or reads failing.
+    std::chrono::steady_clock::time_point lux_read_at{};
+    bool lux_read_ever = false;
     bool should_exit = false;
 
     // CSV logging state tracking
@@ -1263,7 +1282,10 @@ int main(int argc, char* argv[]) {
         while (control.hasCommand()) {
             als_dimmer::QueuedCommand queued = control.getNextCommand();
 
-            std::string response = processCommand(queued.command, state_mgr, control, current_lux,
+            const int64_t lux_age_ms = lux_read_ever
+                ? std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lux_read_at).count()
+                : -1;
+            std::string response = processCommand(queued.command, state_mgr, control, current_lux, lux_age_ms,
                                                   output->getCurrentBrightness(), manual_temp_start,
                                                   zone_mapper.get(),
                                                   manual_override_occurred, manual_override_type,
@@ -1355,6 +1377,10 @@ int main(int argc, char* argv[]) {
             (!config.control.minimal_i2c ||
              state_mgr.getMode() == als_dimmer::OperatingMode::AUTO)) {
             current_lux = sensor->readLux();
+            if (current_lux >= 0) {
+                lux_read_at = std::chrono::steady_clock::now();
+                lux_read_ever = true;
+            }
             if (current_lux < 0) {
                 lux_read_failing = true;
             } else if (lux_read_failing) {

@@ -162,6 +162,9 @@ def write_factor_csv(out_path, factors, ref_temp_c, args, source_basename, raw_c
         f.write("# als-dimmer thermal compensation factor table\n")
         if args.label:
             f.write(f"# label={args.label}\n")
+        f.write(f"# provenance={args.provenance}\n")   # als-dimmer's thermal_source
+        if args.unit:
+            f.write(f"# unit={args.unit}\n")
         f.write(f"# reference_temp_c={ref_temp_c:.2f}\n")
         f.write(f"# source={source_basename}\n")
         f.write(f"# generated_at={datetime.datetime.now().astimezone().isoformat()}\n")
@@ -199,6 +202,11 @@ def main():
                          "values centred; default: 5)")
     ap.add_argument("--label", default="",
                     help="Free-form label written into the CSV header")
+    ap.add_argument("--provenance", choices=("measured", "reference"), default="measured",
+                    help="written as '# provenance=': measured (this unit, the default) or reference "
+                         "(a table to ship with the image for units of the type)")
+    ap.add_argument("--unit", default="",
+                    help="the unit measured (the display IOC's short chip serial), written as '# unit='")
     args = ap.parse_args()
 
     if not args.input.exists():

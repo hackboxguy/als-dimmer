@@ -63,6 +63,15 @@ public:
     // at load time and warns on mismatch.
     const std::string& output_type_tag() const { return output_type_tag_; }
     const std::string& label() const           { return label_; }
+    // Where the table came from ("# provenance=" line): "measured" (swept or measured on this
+    // unit, by the Pi's calibration flow), "reference" (shipped with the image: another unit of
+    // the type, 5-15 % per-unit variation), or "unknown" (no such line: tables written before
+    // provenance existed, such as the copies already seeded onto a device). Only "measured"
+    // makes the nits trustworthy for this unit. "# unit=" names the unit (the display IOC's short
+    // chip serial) when the flow knew it.
+    std::string provenance() const;
+    const std::string& unit() const            { return unit_; }
+    const std::string& timestamp() const       { return timestamp_; }
     const std::string& source_path() const     { return source_path_; }
     size_t row_count() const                   { return pct_.size(); }
 
@@ -82,6 +91,7 @@ private:
 
     std::string output_type_tag_;
     std::string label_;
+    std::string provenance_, unit_, timestamp_;
     std::string source_path_;
 
     bool loaded_ = false;

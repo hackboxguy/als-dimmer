@@ -160,6 +160,12 @@ public:
 
     // Metadata from the loaded factor table (constant after loadFactorTable).
     const std::string& label() const           { return label_; }
+    // As BrightnessToNitsLut::provenance(): "measured", "reference" (shipped) or "unknown".
+    std::string provenance() const {
+        return provenance_ == "measured" || provenance_ == "reference" ? provenance_ : "unknown";
+    }
+    const std::string& unit() const            { return unit_; }
+    const std::string& generatedAt() const     { return generated_at_; }
     const std::string& sourcePath() const      { return source_path_; }
     double referenceTempC() const              { return reference_temp_c_; }
     double minFactor() const                   { return min_factor_; }
@@ -188,6 +194,7 @@ private:
     double min_factor_ = 1.0;
     double max_factor_ = 1.0;
     std::string label_;
+    std::string provenance_, unit_, generated_at_;
     std::string source_path_;
     bool table_loaded_ = false;
 

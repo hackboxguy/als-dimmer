@@ -1,4 +1,5 @@
 # als-dimmer brightness-to-nits sweep
+# provenance=reference
 # script=als-dimmer-sweep-child.py
 # label=warm
 # output_type=dimmer800

@@ -1,4 +1,5 @@
 # als-dimmer brightness-to-nits sweep (BLENDED neutral)
+# provenance=reference
 # label=neutral
 # blended_from=dimmer_12_3_nq1v1.csv,dimmer_15_6_0od.csv
 # blend_method=arithmetic_mean per brightness_pct

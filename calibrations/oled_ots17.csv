@@ -1,4 +1,5 @@
 # als-dimmer brightness-to-nits sweep
+# provenance=reference
 # label=golden-2026-10-11
 # output_type=ioc_tcon
 # timestamp=2026-10-11T19:13:43.874999+02:00

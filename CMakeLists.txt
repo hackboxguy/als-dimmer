@@ -95,7 +95,9 @@ if(ALS_DIMMER_BUILD_TESTS)
         tests/test_fixtures.cpp
         tests/test_seams.cpp
         tests/test_control_stop.cpp
+        tests/test_calibration.cpp
         src/control_interface.cpp
+        src/brightness_to_nits_lut.cpp
         src/json_protocol.cpp
         src/hub_client.cpp
         src/ld_profile.cpp

@@ -1,4 +1,5 @@
 # als-dimmer thermal compensation factor table
+# provenance=reference
 # label=dimmer2048_thermal_factor_warm
 # reference_temp_c=38.00
 # source=dimmer_2048_temp_nits_relation.csv

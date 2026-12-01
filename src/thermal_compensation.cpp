@@ -36,7 +36,10 @@ void trim(std::string& s) {
 // across the two CSV types.
 void parseMetadataLine(const std::string& line,
                        double& reference_temp_c,
-                       std::string& label) {
+                       std::string& label,
+                       std::string& provenance,
+                       std::string& unit,
+                       std::string& generated_at) {
     if (line.empty() || line[0] != '#') return;
     size_t i = 1;
     while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) ++i;
@@ -51,6 +54,12 @@ void parseMetadataLine(const std::string& line,
         catch (const std::exception&) {}
     } else if (key == "label") {
         label = value;
+    } else if (key == "provenance") {
+        provenance = value;
+    } else if (key == "unit") {
+        unit = value;
+    } else if (key == "generated_at") {
+        generated_at = value;
     }
 }
 
@@ -75,6 +84,9 @@ bool ThermalCompensation::loadFactorTable(const std::string& path) {
     temps_.clear();
     factors_.clear();
     label_.clear();
+    provenance_.clear();
+    unit_.clear();
+    generated_at_.clear();
     source_path_ = path;
     reference_temp_c_ = 0.0;
 
@@ -92,7 +104,7 @@ bool ThermalCompensation::loadFactorTable(const std::string& path) {
         trim(trimmed);
         if (trimmed.empty()) continue;
         if (trimmed[0] == '#') {
-            parseMetadataLine(trimmed, reference_temp_c_, label_);
+            parseMetadataLine(trimmed, reference_temp_c_, label_, provenance_, unit_, generated_at_);
             continue;
         }
         // Skip the column header row, exactly once.

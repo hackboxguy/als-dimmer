@@ -1,4 +1,5 @@
 # als-dimmer brightness-to-nits reference table
+# provenance=reference
 # label=reference_unit
 # output_type=boe_pwm
 # warning=this CSV was swept on ONE specific BOE display unit; per-unit

@@ -25,7 +25,10 @@ void trim(std::string& s) {
 // comment (consumed); false otherwise.
 bool parseMetadataLine(const std::string& line,
                        std::string& output_type_tag,
-                       std::string& label) {
+                       std::string& label,
+                       std::string& provenance,
+                       std::string& unit,
+                       std::string& timestamp) {
     if (line.empty() || line[0] != '#') return false;
 
     // Strip leading "# " or "#"
@@ -42,6 +45,9 @@ bool parseMetadataLine(const std::string& line,
 
     if (key == "output_type") output_type_tag = value;
     else if (key == "label")  label           = value;
+    else if (key == "provenance") provenance  = value;
+    else if (key == "unit")   unit            = value;
+    else if (key == "timestamp") timestamp    = value;
     return true;
 }
 
@@ -57,6 +63,10 @@ std::vector<std::string> splitCsv(const std::string& line) {
 
 } // namespace
 
+std::string BrightnessToNitsLut::provenance() const {
+    return provenance_ == "measured" || provenance_ == "reference" ? provenance_ : "unknown";
+}
+
 bool BrightnessToNitsLut::loadFromFile(const std::string& path) {
     loaded_ = false;
     pct_.clear();
@@ -65,6 +75,9 @@ bool BrightnessToNitsLut::loadFromFile(const std::string& path) {
     pct_for_nits_sorted_.clear();
     output_type_tag_.clear();
     label_.clear();
+    provenance_.clear();
+    unit_.clear();
+    timestamp_.clear();
     source_path_ = path;
 
     std::ifstream f(path);
@@ -81,7 +94,7 @@ bool BrightnessToNitsLut::loadFromFile(const std::string& path) {
         if (trimmed.empty()) continue;
 
         if (trimmed[0] == '#') {
-            parseMetadataLine(trimmed, output_type_tag_, label_);
+            parseMetadataLine(trimmed, output_type_tag_, label_, provenance_, unit_, timestamp_);
             continue;
         }
 

@@ -208,14 +208,24 @@ printf '{"version":"1.0","command":"get_status"}' | nc -w 1 -U /tmp/als-dimmer.s
 ```
 
 **Available Commands:**
-- `get_status` - Get system status (mode, brightness, lux, zone, sensor_status, calibrated, nits)
+- `get_status` - Get system status (mode, brightness, lux, zone, sensor_status, calibrated, nits,
+  `calibration_source`, `lux_age_ms`). `lux_age_ms` is the age of the last valid sensor read
+  (`null` before the first): it grows while the sensor is not read (manual mode with
+  `minimal_i2c`) or its reads fail, so a client can tell that `lux` is stale.
 - `get_config` - Get configuration (mode, manual_brightness, last_auto_brightness, output_type, calibration metadata)
 - `set_mode` - Set operating mode (`"auto"` or `"manual"`). Rejected with `SENSOR_UNAVAILABLE` when AUTO is requested but no sensor is reachable.
 - `set_brightness` - Set brightness (0-100, triggers MANUAL_TEMPORARY in AUTO mode)
 - `adjust_brightness` - Adjust brightness by delta value (-100 to +100)
-- `get_absolute_brightness` - Get current brightness in nits. Returns `{"nits": null, "calibrated": false}` when no LUT is loaded.
+- `get_absolute_brightness` - Get current brightness in nits, with `calibration_source`. Returns `{"nits": null, "calibrated": false}` when no LUT is loaded.
 - `set_absolute_brightness` - Set brightness via a target in nits (`{"nits": 750}`). Inverse-interpolates through the loaded LUT to a brightness %. Out-of-range targets are clamped with a `clamped: true` flag. Errors `CALIBRATION_NOT_LOADED` when no LUT is loaded.
-- `get_calibration_info` - Get LUT diagnostics: `min_nits`, `max_nits`, `label`, `output_type`, `row_count`. Returns `{"calibrated": false}` when uncalibrated. Also reports thermal-compensation state when enabled (`thermal_enabled`, `backlight_temp_c`, `thermal_factor`, `thermal_reference_temp_c`, `thermal_factor_min`/`_max`, `thermal_label`).
+- `get_calibration_info` - Get LUT diagnostics: `min_nits`, `max_nits`, `label`, `output_type`, `row_count`, and where the table came from: `calibration_source`, `calibration_unit`, `calibration_timestamp`. Returns `{"calibrated": false}` when uncalibrated. Also reports thermal-compensation state when enabled (`thermal_enabled`, `backlight_temp_c`, `thermal_factor`, `thermal_reference_temp_c`, `thermal_factor_min`/`_max`, `thermal_label`, `thermal_source`, `thermal_unit`, `thermal_timestamp`).
+- **Where a table came from** (`calibration_source`, `thermal_source`), from the table's
+  `# provenance=` line: `measured` (swept or measured on this unit: the Pi's Brightness
+  Calibration, `tools/als-dimmer-sweep.py` and `tools/thermal-factor.py` write it by default, with
+  `# unit=` when they know the unit), `reference` (every table in `calibrations/`, shipped with the
+  image: another unit of the type, 5-15 % per-unit variation), `unknown` (no such line: tables
+  written before provenance existed, which includes the copies already seeded onto a device). Only
+  `measured` makes `nits` trustworthy for this unit; `calibrated` only says a table is loaded.
 
 ## Operating Modes
 
