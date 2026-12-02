@@ -26,6 +26,7 @@ TEST(hold_take_renew_release_and_lease) {
     CHECK_EQ(h.token(), std::string("tok1"));
     CHECK(!h.allows(""));                                      // others are refused
     CHECK(!h.allows("tok9"));
+    CHECK(h.check("tok9") == CommandHold::Check::Held);   // someone else's hold: HELD, not lost
     CHECK(h.allows("tok1"));                                   // the holder's own writes go
     CHECK_EQ(h.status()["owner"], "calibration");
     CHECK_EQ(h.status()["left_s"], 30);
@@ -45,6 +46,10 @@ TEST(hold_take_renew_release_and_lease) {
     t += std::chrono::seconds(31);
     CHECK(!h.active());
     CHECK(h.allows(""));
+    // a write with the old token is not silently let through: HOLD_LOST (rig finding, .19)
+    CHECK(h.check("tok1") == CommandHold::Check::Lost);
+    CHECK(!h.allows("tok1"));
+    CHECK(h.check("") == CommandHold::Check::Ok);
     CHECK_EQ(h.hold("calibration", 30, "tok1").error_code, std::string("HOLD_LOST"));
 
     // release: only with the token

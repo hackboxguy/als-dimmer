@@ -39,8 +39,15 @@ public:
     Result hold(const std::string& owner, int lease_s, const std::string& token);
     // release: true when the token was the hold's (then the hold has ended).
     bool release(const std::string& token);
-    // A write carrying `token` (empty: none) may go ahead now.
-    bool allows(const std::string& token);
+    // A write carrying `token` (empty: none): may it go ahead now?
+    //   Ok       - nobody holds it and no token was given, or the token is the hold's
+    //   Held     - someone holds it and the token is not theirs (or none was given)
+    //   Lost     - a token was given but no hold is in place (it expired, was released, or the
+    //              daemon restarted): the holder learns at its very next write that it has lost
+    //              exclusivity, instead of writing on without it
+    enum class Check { Ok, Held, Lost };
+    Check check(const std::string& token);
+    bool allows(const std::string& token) { return check(token) == Check::Ok; }
     bool active();
     const std::string& token() const { return token_; }
     const std::string& owner() const { return owner_; }

@@ -585,7 +585,9 @@ While the web page's calibration sweep measures the panel (display-hub-web
   `set_ld_dynamic`, `set_privacy_level` and `set_privacy_mode` are refused with `HELD` (and the
   owner and `left_s` in `data`) unless their `params` carry `"hold_token"`. Reads are answered.
   Every client goes through this socket (the gateway, fpd-hid-bridge for the USB HAL, the Stream
-  Deck, the Qt apps), so they all see `HELD`.
+  Deck, the Qt apps), so they all see `HELD`. A write that carries a `hold_token` while no hold is in place (it
+  expired, was released, or the daemon restarted) is refused with `HOLD_LOST`, so the holder
+  notices at its very next write.
 - `{"command":"release","params":{"token":...}}` ends it.
 - **A lease:** it ends by itself `lease_s` after it was taken or renewed, so a killed sweep frees
   it. In memory only: a restart clears it (the sweep then gets `HOLD_LOST` and stops).

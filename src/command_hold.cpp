@@ -91,8 +91,9 @@ bool CommandHold::release(const std::string& token) {
     return true;
 }
 
-bool CommandHold::allows(const std::string& token) {
-    return !active() || (!token.empty() && token == token_);
+CommandHold::Check CommandHold::check(const std::string& token) {
+    if (!active()) return token.empty() ? Check::Ok : Check::Lost;
+    return !token.empty() && token == token_ ? Check::Ok : Check::Held;
 }
 
 int CommandHold::leftS() {

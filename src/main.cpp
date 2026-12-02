@@ -489,7 +489,14 @@ std::string processCommand(const std::string& command,
                     const std::string tok = parsed_cmd.params.is_object() && parsed_cmd.params.contains("hold_token") &&
                                             parsed_cmd.params["hold_token"].is_string()
                                                 ? parsed_cmd.params["hold_token"].get<std::string>() : std::string();
-                    if (!hold.allows(tok)) {
+                    const auto verdict = hold.check(tok);
+                    if (verdict == als_dimmer::CommandHold::Check::Lost) {
+                        LOG_INFO("main", commandTypeToString(parsed_cmd.type) << " refused: its hold has ended");
+                        return generateErrorResponse(
+                            "This hold has ended (lease expired, released, or als-dimmer restarted); nothing was changed",
+                            "HOLD_LOST");
+                    }
+                    if (verdict == als_dimmer::CommandHold::Check::Held) {
                         LOG_INFO("main", commandTypeToString(parsed_cmd.type) << " refused: held by " << hold.owner());
                         return generateErrorResponse(
                             "Held by " + hold.owner() + ": a calibration is measuring the display; try again when it has finished",
