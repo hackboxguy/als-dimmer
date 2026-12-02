@@ -13,6 +13,7 @@ set(CONFIG_FILE "config_opti4001_ddcutil.json" CACHE STRING "Default config file
 # Core sources (always compiled)
 set(CORE_SOURCES
     src/main.cpp
+    src/command_hold.cpp
     src/config.cpp
     src/state_manager.cpp
     src/control_interface.cpp
@@ -96,6 +97,8 @@ if(ALS_DIMMER_BUILD_TESTS)
         tests/test_seams.cpp
         tests/test_control_stop.cpp
         tests/test_calibration.cpp
+        tests/test_hold.cpp
+        src/command_hold.cpp
         src/control_interface.cpp
         src/brightness_to_nits_lut.cpp
         src/json_protocol.cpp

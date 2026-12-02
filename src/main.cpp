@@ -1,6 +1,7 @@
 #include "als-dimmer/config.hpp"
 #include "als-dimmer/interfaces.hpp"
 #include "als-dimmer/state_manager.hpp"
+#include "als-dimmer/command_hold.hpp"
 #include "als-dimmer/control_interface.hpp"
 #include "als-dimmer/privacy_light.hpp"
 #include "als-dimmer/privacy_mode.hpp"
@@ -463,7 +464,8 @@ std::string processCommand(const std::string& command,
                           als_dimmer::LdProfileController* ld_profile,
                           const als_dimmer::ThermalLimiter& thermal_limit,
                           als_dimmer::PrivacyLight& privacy,
-                          als_dimmer::PrivacyMode& privacy_mode) {
+                          als_dimmer::PrivacyMode& privacy_mode,
+                          als_dimmer::CommandHold& hold) {
     (void)control;  // Reserved for future use (broadcasting status updates)
 
     using namespace als_dimmer::protocol;
@@ -473,6 +475,31 @@ std::string processCommand(const std::string& command,
         try {
             // Parse JSON command
             ParsedCommand parsed_cmd = parseCommand(command);
+
+            // The brightness hold (command_hold.hpp): while a calibration holds it, a write that
+            // would change what it measures goes ahead only with the hold's token.
+            switch (parsed_cmd.type) {
+                case CommandType::SET_MODE:
+                case CommandType::SET_BRIGHTNESS:
+                case CommandType::ADJUST_BRIGHTNESS:
+                case CommandType::SET_ABSOLUTE_BRIGHTNESS:
+                case CommandType::SET_LD_DYNAMIC:
+                case CommandType::SET_PRIVACY_LEVEL:
+                case CommandType::SET_PRIVACY_MODE: {
+                    const std::string tok = parsed_cmd.params.is_object() && parsed_cmd.params.contains("hold_token") &&
+                                            parsed_cmd.params["hold_token"].is_string()
+                                                ? parsed_cmd.params["hold_token"].get<std::string>() : std::string();
+                    if (!hold.allows(tok)) {
+                        LOG_INFO("main", commandTypeToString(parsed_cmd.type) << " refused: held by " << hold.owner());
+                        return generateErrorResponse(
+                            "Held by " + hold.owner() + ": a calibration is measuring the display; try again when it has finished",
+                            "HELD", json{{"owner", hold.owner()}, {"left_s", hold.leftS()}});
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
 
             // Process JSON command based on type
             switch (parsed_cmd.type) {
@@ -535,6 +562,7 @@ std::string processCommand(const std::string& command,
                     status_extra["calibration_source"] = b2n_lut.is_loaded() ? json(b2n_lut.provenance()) : json(nullptr);
                     status_extra["privacy"] = privacy.status();
                     status_extra["privacy_mode"] = privacy_mode.status();
+                    status_extra["held"] = hold.status();
                     return generateStatusResponse(
                         mode_str,
                         current_brightness,
@@ -703,6 +731,9 @@ std::string processCommand(const std::string& command,
                         data["calibration_source"] = b2n_lut.provenance();
                         data["calibration_unit"] = b2n_lut.unit().empty() ? json(nullptr) : json(b2n_lut.unit());
                         data["calibration_timestamp"] = b2n_lut.timestamp().empty() ? json(nullptr) : json(b2n_lut.timestamp());
+                        // Which file: the measured one (calibrations/measured/) or the reference.
+                        data["table_path"] = b2n_lut.source_path();
+                        data["table_measured_file"] = b2n_lut.source_path().find("/measured/") != std::string::npos;
                     } else {
                         data["calibration_source"] = nullptr;
                         data["calibration_unit"] = nullptr;
@@ -918,6 +949,39 @@ std::string processCommand(const std::string& command,
                                             data);
                 }
 
+                case CommandType::HOLD: {
+                    const json& pp = parsed_cmd.params;
+                    const std::string owner = pp.contains("owner") && pp["owner"].is_string() ? pp["owner"].get<std::string>() : "";
+                    const int lease = pp.contains("lease_s") && pp["lease_s"].is_number_integer()
+                                          ? pp["lease_s"].get<int>() : als_dimmer::CommandHold::kDefaultLeaseS;
+                    const std::string tok = pp.contains("token") && pp["token"].is_string() ? pp["token"].get<std::string>() : "";
+                    const bool renew = !tok.empty();
+                    auto r = hold.hold(owner, lease, tok);
+                    if (!r.ok) {
+                        json extra = json::object();
+                        if (r.error_code == "HELD") extra = json{{"owner", hold.owner()}, {"left_s", hold.leftS()}};
+                        return generateErrorResponse(r.message, r.error_code, extra);
+                    }
+                    if (!renew)
+                        LOG_INFO("main", "Brightness hold taken by " << owner << " (lease " << lease << " s)");
+                    json data;
+                    data["token"] = hold.token();
+                    data["owner"] = hold.owner();
+                    data["lease_s"] = lease;
+                    data["left_s"] = hold.leftS();
+                    return generateResponse(ResponseStatus::SUCCESS, renew ? "Hold renewed" : "Hold taken", data);
+                }
+
+                case CommandType::RELEASE: {
+                    const json& pp = parsed_cmd.params;
+                    const std::string tok = pp.contains("token") && pp["token"].is_string() ? pp["token"].get<std::string>() : "";
+                    const std::string owner = hold.owner();
+                    if (!hold.release(tok))
+                        return generateErrorResponse("No such hold (it has ended already)", "HOLD_LOST");
+                    LOG_INFO("main", "Brightness hold released by " << owner);
+                    return generateResponse(ResponseStatus::SUCCESS, "Hold released", json::object());
+                }
+
                 case CommandType::UNKNOWN:
                 default:
                     return generateErrorResponse("Unknown command type", "UNKNOWN_COMMAND");
@@ -1090,7 +1154,16 @@ int main(int argc, char* argv[]) {
     // when this is absent or fails to load - just without absolute-brightness API.
     als_dimmer::BrightnessToNitsLut b2n_lut;
     if (config.brightness_to_nits.enabled && !config.brightness_to_nits.sweep_table.empty()) {
-        if (b2n_lut.loadFromFile(config.brightness_to_nits.sweep_table)) {
+        // A measured table (calibrations/measured/<name>, written by the calibration sweep) wins
+        // over the shipped reference table of the same name; an unreadable one falls back.
+        const std::string& ref_table = config.brightness_to_nits.sweep_table;
+        const std::string table = als_dimmer::tableToLoad(ref_table);
+        bool loaded = b2n_lut.loadFromFile(table);
+        if (!loaded && table != ref_table) {
+            LOG_WARN("main", "Measured table " << table << " did not load; using the reference table " << ref_table);
+            loaded = b2n_lut.loadFromFile(ref_table);
+        }
+        if (loaded) {
             // Warn (not fail) if the sweep was taken on a different output type.
             const std::string& tag = b2n_lut.output_type_tag();
             if (!tag.empty() && tag != output->getType()) {
@@ -1164,6 +1237,7 @@ int main(int argc, char* argv[]) {
     // that answers; offered on supported images only. Holds the saved choice (OFF on a fresh
     // unit) and writes it again after every FPGA restart.
     als_dimmer::PrivacyMode privacy_mode(config.privacy_mode, hub_main);
+    als_dimmer::CommandHold hold;   // the brightness hold (calibration), in memory only
     privacy_mode.setDesired(state_mgr.getPrivacyMode());
     if (!config.privacy_mode.enabled) {
         LOG_INFO("main", "Privacy mode disabled in the config");
@@ -1292,7 +1366,7 @@ int main(int argc, char* argv[]) {
                                                   notifier, sensor_available,
                                                   b2n_lut, output->getType(),
                                                   thermal, ld_profile.get(), thermal_limiter,
-                                                  privacy, privacy_mode);
+                                                  privacy, privacy_mode, hold);
             control.sendResponseTo(queued.client_fd, response);
             if (queued.close_after_response && queued.client_fd >= 0) {
                 close(queued.client_fd);

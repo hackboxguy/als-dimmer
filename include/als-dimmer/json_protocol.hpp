@@ -32,6 +32,8 @@ enum class CommandType {
     SET_PRIVACY_LEVEL,  // params {"level": 0..100} or {"delta": +/-N}, "persist": bool (default true)
     GET_PRIVACY_MODE,   // privacy film on/off in the display FPGA (also in get_status as "privacy_mode")
     SET_PRIVACY_MODE,   // params {"enabled": bool} or {"toggle": true}; saved to the state file
+    HOLD,               // params {"owner", "lease_s"[, "token"]}: take or renew the brightness hold (command_hold.hpp)
+    RELEASE,            // params {"token"}: end it
     UNKNOWN
 };
 
@@ -100,6 +102,10 @@ std::string generateConfigResponse(const json& config_data);
 // Generate error response
 std::string generateErrorResponse(const std::string& error_message,
                                  const std::string& error_code = "");
+// The same with extra fields in data (for example the hold's owner on HELD).
+std::string generateErrorResponse(const std::string& error_message,
+                                 const std::string& error_code,
+                                 const json& extra);
 
 // Helper to convert CommandType to string
 std::string commandTypeToString(CommandType type);

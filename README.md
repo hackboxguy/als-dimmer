@@ -571,6 +571,35 @@ restart (power cycle, `update-fpga.sh --activate`, JTAG), so als-dimmer holds it
   `"supported": [{"chip_id": "00010123", "min_version": "0x8B", "name": "12.3\" NQ5"}, ...]`
   replaces the built-in list (a new board or image needs no rebuild).
 
+### The brightness hold (calibration)
+
+While the web page's calibration sweep measures the panel (display-hub-web
+`docs/calibration-plan.md` §6.1), it holds the controls that change what it measures:
+
+- `{"command":"hold","params":{"owner":"calibration","lease_s":30}}` takes the hold and answers
+  `{"token","owner","lease_s","left_s"}`; the same with `"token"` renews the lease. Refused with
+  `HELD` (plus `owner`, `left_s`) while anyone holds it, `HOLD_LOST` for a token whose hold has
+  ended, `INVALID_PARAMS` for an owner other than 1-15 of letters, digits, `-`, `_` or a lease
+  outside 5-300 s.
+- While held, `set_mode`, `set_brightness`, `adjust_brightness`, `set_absolute_brightness`,
+  `set_ld_dynamic`, `set_privacy_level` and `set_privacy_mode` are refused with `HELD` (and the
+  owner and `left_s` in `data`) unless their `params` carry `"hold_token"`. Reads are answered.
+  Every client goes through this socket (the gateway, fpd-hid-bridge for the USB HAL, the Stream
+  Deck, the Qt apps), so they all see `HELD`.
+- `{"command":"release","params":{"token":...}}` ends it.
+- **A lease:** it ends by itself `lease_s` after it was taken or renewed, so a killed sweep frees
+  it. In memory only: a restart clears it (the sweep then gets `HOLD_LOST` and stops).
+- `get_status` reports `"held": {"owner","left_s"}` or null.
+
+### Measured tables (calibrations/measured/)
+
+A table in `calibrations/measured/<name of the configured sweep_table>` (the calibration sweep
+writes it there) is loaded instead of the configured reference table; one that does not load
+falls back to the reference. Deleting it reverts to the reference after a restart.
+`get_calibration_info` gives `table_path` and `table_measured_file`. On the micropanel image the
+folder is on the data partition, survives A/B updates and a factory reset (misc-tools
+`AB_RESET_KEEP`), and is never seeded.
+
 ### Privacy: one owner, every client through als-dimmer
 
 als-dimmer holds the privacy film and the privacy-light level and writes them back whenever the

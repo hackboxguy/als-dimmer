@@ -54,6 +54,10 @@ ParsedCommand parseCommand(const std::string& json_str) {
         cmd.type = CommandType::GET_PRIVACY_MODE;
     } else if (command_str == "set_privacy_mode") {
         cmd.type = CommandType::SET_PRIVACY_MODE;
+    } else if (command_str == "hold") {
+        cmd.type = CommandType::HOLD;
+    } else if (command_str == "release") {
+        cmd.type = CommandType::RELEASE;
     } else {
         cmd.type = CommandType::UNKNOWN;
     }
@@ -152,6 +156,14 @@ std::string generateErrorResponse(const std::string& error_message,
                           data);
 }
 
+std::string generateErrorResponse(const std::string& error_message,
+                                 const std::string& error_code,
+                                 const json& extra) {
+    json data = extra.is_object() ? extra : json::object();
+    if (!error_code.empty()) data["error_code"] = error_code;
+    return generateResponse(ResponseStatus::ERROR, error_message, data);
+}
+
 std::string commandTypeToString(CommandType type) {
     switch (type) {
         case CommandType::GET_STATUS:
@@ -182,6 +194,10 @@ std::string commandTypeToString(CommandType type) {
             return "get_privacy_mode";
         case CommandType::SET_PRIVACY_MODE:
             return "set_privacy_mode";
+        case CommandType::HOLD:
+            return "hold";
+        case CommandType::RELEASE:
+            return "release";
         case CommandType::UNKNOWN:
         default:
             return "unknown";
